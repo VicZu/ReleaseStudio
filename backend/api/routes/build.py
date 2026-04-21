@@ -1,14 +1,23 @@
-import os
+"""RS-6 API route — async build jobs with progress polling."""
+import uuid
+import threading
+import logging
 from pathlib import Path
-from fastapi import APIRouter
+
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+
 from release_studio.contracts import RunInfo
 from release_studio.manifest_builder import ReleaseConfig, VariantConfig
 from release_studio.builder import build_release
 
 router = APIRouter()
+log = logging.getLogger("build")
 
-OUTPUT_DIR = Path(r"C:\dev\ReleaseStudio\output")
+# In-memory job store — single-user Phase 1, no persistence needed
+_jobs: dict[str, dict] = {}
+
+DEFAULT_OUTPUT_DIR = Path(r"C:\dev\ReleaseStudio\output")
 
 
 class BuildRequest(BaseModel):
@@ -34,10 +43,10 @@ class BuildRequest(BaseModel):
     dry_run: bool = False
     build_zip: bool = True
     readme_sections: dict | None = None
+    output_dir: str = ""   # override DEFAULT_OUTPUT_DIR if provided
 
 
-@router.post("/build")
-def post_build(req: BuildRequest) -> dict:
+def _make_cfg(req: BuildRequest) -> ReleaseConfig:
     selected = [
         RunInfo(
             run_id=r["run_id"],
@@ -49,7 +58,6 @@ def post_build(req: BuildRequest) -> dict:
         )
         for r in req.runs
     ]
-
     variant_objs = [
         VariantConfig(
             id=v["id"],
@@ -61,8 +69,7 @@ def post_build(req: BuildRequest) -> dict:
         )
         for v in req.variants
     ]
-
-    cfg = ReleaseConfig(
+    return ReleaseConfig(
         pkg_name=req.pkg_name,
         pkg_version=req.pkg_version,
         pkg_distributor=req.pkg_distributor,
@@ -84,7 +91,83 @@ def post_build(req: BuildRequest) -> dict:
         kaggle=req.kaggle,
     )
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    result = build_release(cfg, OUTPUT_DIR, build_zip=req.build_zip, dry_run=req.dry_run,
-                           readme_sections=req.readme_sections)
-    return result
+
+def _run_job(job_id: str, req: BuildRequest) -> None:
+    """Worker thread — runs build_release and updates _jobs[job_id]."""
+
+    def progress_cb(pct: int, step: str) -> None:
+        _jobs[job_id]["progress_pct"] = pct
+        _jobs[job_id]["step"] = step
+
+    try:
+        _jobs[job_id]["status"] = "building"
+        cfg = _make_cfg(req)
+        out_dir = Path(req.output_dir) if req.output_dir else DEFAULT_OUTPUT_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        result = build_release(
+            cfg, out_dir,
+            build_zip=req.build_zip,
+            dry_run=req.dry_run,
+            readme_sections=req.readme_sections,
+            progress_cb=progress_cb,
+        )
+
+        _jobs[job_id].update({
+            "status": "done" if result["success"] else "failed",
+            "progress_pct": 100,
+            "step": "Complete" if result["success"] else "Failed",
+            "result": result,
+        })
+        log.info("job=%s  status=%s  output=%s", job_id, _jobs[job_id]["status"], result.get("output_path"))
+
+    except Exception as exc:
+        log.exception("job=%s  unhandled exception: %s", job_id, exc)
+        _jobs[job_id].update({
+            "status": "failed",
+            "progress_pct": 0,
+            "step": "Crashed",
+            "result": {"success": False, "errors": [str(exc)], "warnings": [], "counts": {}},
+        })
+
+
+@router.post("/build")
+def post_build(req: BuildRequest) -> dict:
+    """Start a build job. Returns {job_id} immediately; poll /build/{job_id}/status."""
+    job_id = uuid.uuid4().hex[:10]
+    _jobs[job_id] = {
+        "status": "queued",
+        "progress_pct": 0,
+        "step": "Queued",
+        "result": None,
+    }
+    log.info("build start  job=%s  pkg=%s  dry_run=%s  zip=%s", job_id, req.pkg_name, req.dry_run, req.build_zip)
+    t = threading.Thread(target=_run_job, args=(job_id, req), daemon=True)
+    t.start()
+    return {"job_id": job_id}
+
+
+@router.get("/build/jobs")
+def list_jobs() -> dict:
+    """List all known build jobs (for debugging). Must be before /{job_id} route."""
+    return {
+        "jobs": [
+            {"job_id": jid, "status": j["status"], "step": j["step"], "progress_pct": j["progress_pct"]}
+            for jid, j in _jobs.items()
+        ]
+    }
+
+
+@router.get("/build/{job_id}/status")
+def get_build_status(job_id: str) -> dict:
+    """Poll build progress. status: queued | building | done | failed."""
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Build job not found: {job_id}")
+    return {
+        "job_id": job_id,
+        "status": job["status"],
+        "progress_pct": job["progress_pct"],
+        "step": job["step"],
+        "result": job.get("result"),
+    }

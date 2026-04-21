@@ -1,7 +1,7 @@
 # PHASE 1 — RELEASE STUDIO
 ## Dev Implementation Plan
 
-**Status:** In Progress  
+**Status:** Phase 1 Complete ✅  
 **Root:** `C:\dev\ReleaseStudio\`  
 **Data source:** `C:\dev\GLMCV\runs`  
 **Design contract:** `C:\dev\ReleaseStudio\Docs\Phase0\src\state.jsx`
@@ -13,11 +13,11 @@
 | Ticket | Title | Status | Notes |
 |--------|-------|--------|-------|
 | RS-1 | Run Resolver | ✅ Done | `resolver.py` — 156 valid runs from GLMCV, `_load_frames`, frame index priority chain |
-| RS-2 | Validation Engine | ⬜ Pending | `validator.py` stub only |
-| RS-3 | Manifest Generator | ⬜ Pending | UI tab renders from FE state; BE generator not wired |
-| RS-4 | README Generator | ⬜ Pending | UI tab renders from FE state; BE generator not wired |
-| RS-5 | Package Tree Generator | ⬜ Pending | UI tab renders statically; BE not wired |
-| RS-6 | ZIP + Folder Builder | ⬜ Pending | `builder.py` not started |
+| RS-2 | Validation Engine | ✅ Done | `validator.py` fully implemented + `POST /validate` wired |
+| RS-3 | Manifest Generator | ✅ Done | `manifest_builder.py` + consumed by builder at build time |
+| RS-4 | README Generator | ✅ Done | `readme_builder.py` + consumed by builder at build time |
+| RS-5 | Package Tree Generator | ✅ Done | `package_tree.py` + FE tree tab renders from state |
+| RS-6 | ZIP + Folder Builder | ✅ Done | `builder.py` with progress_cb + background job system |
 | RS-7 | Customer Preview | ✅ Done | See detail below |
 
 ### RS-1 — Run Resolver (✅ Done)

@@ -351,8 +351,11 @@ function AppStateProvider({ children }) {
   const [readmeCustomized, setReadmeCustomized] = React.useState(false);
 
   // build state
-  const [buildState, setBuildState] = React.useState('idle');
+  const [buildState, setBuildState] = React.useState('idle'); // idle | validating | building | success | failure
   const [buildProgress, setBuildProgress] = React.useState(0);
+  const [buildStep, setBuildStep] = React.useState('');
+  const [buildResult, setBuildResult] = React.useState(null);   // last successful build result from BE
+  const [buildErrors, setBuildErrors] = React.useState([]);     // errors from last failed build
 
   // changelog (editable list)
   const [changelog, setChangelog] = React.useState(CHANGELOG);
@@ -477,6 +480,7 @@ function AppStateProvider({ children }) {
     selectedImg, setSelectedImg, compareMode, setCompareMode,
     readmeSections, setReadmeSections, readmeCustomized, setReadmeCustomized,
     buildState, setBuildState, buildProgress, setBuildProgress,
+    buildStep, setBuildStep, buildResult, setBuildResult, buildErrors, setBuildErrors,
     images, counts, sizeEst, validation, hasErrors, hasWarnings,
   };
 
