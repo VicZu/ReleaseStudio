@@ -1,0 +1,23 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+*.egg
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+
+# Logs
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploads / outputs
+uploads/
