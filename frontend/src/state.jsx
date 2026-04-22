@@ -343,6 +343,17 @@ function AppStateProvider({ children }) {
   const [selectedImg, setSelectedImg] = React.useState(null);
   const [compareMode, setCompareMode] = React.useState(false);
 
+  // run filter shared between GridView and DetailView so they always navigate
+  // the same image subset (prevents detail view jumping to a different run)
+  const [runFilter, setRunFilter] = React.useState('all');
+
+  // Reset run filter when the selected-runs set changes (stale run ID in filter)
+  React.useEffect(() => {
+    if (runFilter === 'all') return;
+    const stillSelected = selectedRuns.some(r => r.run_id === runFilter);
+    if (!stillSelected) setRunFilter('all');
+  }, [selectedRuns.map(r => r.run_id).join(',')]);
+
   // readme sections
   const [readmeSections, setReadmeSections] = React.useState({
     overview: true, structure: true, image_format: true, annotation_format: true,
@@ -478,6 +489,7 @@ function AppStateProvider({ children }) {
     outputPath, setOutputPath, sampleSize, setSampleSize,
     viewMode, setViewMode, tab, setTab, gridOrDetail, setGridOrDetail,
     selectedImg, setSelectedImg, compareMode, setCompareMode,
+    runFilter, setRunFilter,
     readmeSections, setReadmeSections, readmeCustomized, setReadmeCustomized,
     buildState, setBuildState, buildProgress, setBuildProgress,
     buildStep, setBuildStep, buildResult, setBuildResult, buildErrors, setBuildErrors,

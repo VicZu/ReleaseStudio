@@ -70,11 +70,10 @@ function getModeFilteredImages(images, viewMode) {
 }
 
 function GridView() {
-  const { images, sampleSize, setSampleSize, selectedImg, setSelectedImg, setGridOrDetail, viewMode, selectedRuns } = useAppState();
+  const { images, sampleSize, setSampleSize, selectedImg, setSelectedImg, setGridOrDetail, viewMode, selectedRuns, runFilter, setRunFilter } = useAppState();
   const overlay = viewMode === 'overlay' || viewMode === 'raw+overlay' || viewMode === 'customer';
 
   const [page, setPage] = React.useState(0);
-  const [runFilter, setRunFilter] = React.useState('all');
 
   // Unique run IDs present in the image set
   const runIds = React.useMemo(() => [...new Set(images.map(i => i.run_id))], [images]);
@@ -184,7 +183,7 @@ function DetailInspector({ img }) {
     : <span className="text-slate-600">—</span>;
 
   return (
-    <div className="w-[260px] shrink-0 border-l border-slate-800 bg-slate-950 p-3 space-y-3 overflow-y-auto">
+    <div className="w-[260px] shrink-0 border-l border-slate-800 bg-slate-950 p-3 space-y-3 overflow-y-auto no-scrollbar min-h-0">
       <div>
         <div className="text-[10px] uppercase tracking-widest text-slate-600 mb-1">Image</div>
         <div className="space-y-1 text-[11.5px]">
@@ -233,12 +232,22 @@ function DetailInspector({ img }) {
 }
 
 function DetailView() {
-  const { selectedImg, setSelectedImg, images, viewMode, compareMode } = useAppState();
+  const { selectedImg, setSelectedImg, images, viewMode, compareMode, runFilter } = useAppState();
 
-  // Only navigate within images that have content for this mode.
-  const filteredImages = React.useMemo(() => getModeFilteredImages(images, viewMode), [images, viewMode]);
+  // Respect the same run filter that GridView uses, then apply mode filtering.
+  // This ensures clicking an image in a filtered grid opens the correct image in
+  // detail view and navigates only within that run — not the full merged pool.
+  const filteredImages = React.useMemo(() => {
+    const runFiltered = runFilter === 'all' ? images : images.filter(i => i.run_id === runFilter);
+    return getModeFilteredImages(runFiltered, viewMode);
+  }, [images, viewMode, runFilter]);
 
-  const idx = filteredImages.findIndex(i => i.id === selectedImg?.id);
+  // Match by both id AND run_id — multiple runs can share the same frame id
+  // (e.g. both runs have a frame "000111"). Without run_id, findIndex returns
+  // the first run's frame even when the user clicked the second run's frame.
+  const idx = filteredImages.findIndex(
+    i => i.id === selectedImg?.id && i.run_id === selectedImg?.run_id,
+  );
   const effectiveIdx = idx >= 0 ? idx : 0;
   const img = filteredImages[effectiveIdx] || null;
 
@@ -274,7 +283,9 @@ function DetailView() {
   return (
     // min-h-0 on BOTH the outer row AND the inner column prevents flex children from
     // overflowing their allocated space and pushing the filmstrip off-screen.
-    <div className="flex-1 flex min-h-0 overflow-hidden">
+    // overflow-hidden on the outer row also prevents DetailInspector from triggering
+    // a page-level horizontal scrollbar when the viewport is narrow.
+    <div className="flex-1 flex min-h-0 overflow-hidden w-full max-w-full">
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Image area — overflow-hidden prevents any bleed */}
         <div className="flex-1 p-4 min-h-0 overflow-hidden dotgrid">
