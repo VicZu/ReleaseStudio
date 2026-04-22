@@ -231,55 +231,14 @@ function DetailInspector({ img }) {
   );
 }
 
-// ─── Auto-collapse threshold ────────────────────────────────────────────────
-// PackageSidebar = 480px.  Outer row = viewport − 480px.
-// Inspector should be open by default on all reasonable screen sizes.
-// It only auto-closes when the outer row is genuinely tiny (< 600px) so
-// the image area never goes wide enough to create excessive dark "shoulders"
-// from object-contain letterboxing.
-const SIDEBAR_WIDTH                  = 480; // must match package.jsx w-[480px]
-const INSPECTOR_AUTO_OPEN_THRESHOLD  = 560; // px — auto-open above this (nearly always)
-const INSPECTOR_AUTO_CLOSE_THRESHOLD = 520; // px — only collapse on very narrow viewports
-
 function DetailView() {
   const { selectedImg, setSelectedImg, images, viewMode, compareMode, runFilter } = useAppState();
 
-  const outerRef     = React.useRef(null);
-  const userOverride = React.useRef(false); // true once the user manually clicks the toggle
-
-  // Default open — prevents wide "shoulder" letterboxing on the image.
-  // Auto-closes only on very narrow screens (< INSPECTOR_AUTO_CLOSE_THRESHOLD).
+  // Inspector is open by default.  User can collapse it with the ‹ › strip.
+  // No auto-collapse logic — ResizeObserver races were unreliable and caused
+  // the panel to collapse even on wide screens, creating excessive letterbox
+  // "shoulders" around the image.
   const [inspectorOpen, setInspectorOpen] = React.useState(true);
-
-  // Re-open inspector every time the user enters Detail view (grid→detail switch)
-  // unless the viewport is genuinely too narrow.
-  React.useEffect(() => {
-    userOverride.current = false;
-    const availableWidth = window.innerWidth - SIDEBAR_WIDTH;
-    setInspectorOpen(availableWidth >= INSPECTOR_AUTO_OPEN_THRESHOLD);
-  }, []);
-
-  // ResizeObserver: watches the outer row and auto-toggles the inspector.
-  React.useEffect(() => {
-    const el = outerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      if (userOverride.current) return; // user chose explicitly — leave it alone
-      const w = entry.contentRect.width;
-      setInspectorOpen(prev => {
-        if (!prev && w >= INSPECTOR_AUTO_OPEN_THRESHOLD)  return true;
-        if ( prev && w <  INSPECTOR_AUTO_CLOSE_THRESHOLD) return false;
-        return prev; // no change
-      });
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const toggleInspector = () => {
-    userOverride.current = true;      // user is explicitly controlling it
-    setInspectorOpen(o => !o);
-  };
 
   // Respect the same run filter that GridView uses, then apply mode filtering.
   // This ensures clicking an image in a filtered grid opens the correct image in
@@ -330,7 +289,7 @@ function DetailView() {
   return (
     // min-h-0 on BOTH the outer row AND the inner column prevents flex children from
     // overflowing their allocated space and pushing the filmstrip off-screen.
-    <div ref={outerRef} className="flex-1 flex min-h-0 overflow-hidden">
+    <div className="flex-1 flex min-h-0 overflow-hidden">
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Image area — overflow-hidden prevents any bleed */}
         <div className="flex-1 p-4 min-h-0 overflow-hidden dotgrid">
@@ -407,9 +366,9 @@ function DetailView() {
           Clicking collapses/expands the 260px inspector so the image column
           can reclaim width on narrower screens (PackageSidebar + Inspector = 600px). */}
       <button
-        onClick={toggleInspector}
+        onClick={() => setInspectorOpen(o => !o)}
         tabIndex={-1}
-        title={inspectorOpen ? 'Hide image info (auto-collapses on narrow screens)' : 'Show image info'}
+        title={inspectorOpen ? 'Hide image info' : 'Show image info'}
         className="w-4 shrink-0 flex items-center justify-center border-l border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-slate-600 hover:text-slate-300 transition-colors"
       >
         <span className="text-[11px] leading-none select-none">
