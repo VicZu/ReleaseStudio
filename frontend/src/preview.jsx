@@ -233,6 +233,7 @@ function DetailInspector({ img }) {
 
 function DetailView() {
   const { selectedImg, setSelectedImg, images, viewMode, compareMode, runFilter } = useAppState();
+  const [inspectorOpen, setInspectorOpen] = React.useState(true);
 
   // Respect the same run filter that GridView uses, then apply mode filtering.
   // This ensures clicking an image in a filtered grid opens the correct image in
@@ -283,9 +284,7 @@ function DetailView() {
   return (
     // min-h-0 on BOTH the outer row AND the inner column prevents flex children from
     // overflowing their allocated space and pushing the filmstrip off-screen.
-    // overflow-hidden on the outer row also prevents DetailInspector from triggering
-    // a page-level horizontal scrollbar when the viewport is narrow.
-    <div className="flex-1 flex min-h-0 overflow-hidden w-full max-w-full">
+    <div className="flex-1 flex min-h-0 overflow-hidden">
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Image area — overflow-hidden prevents any bleed */}
         <div className="flex-1 p-4 min-h-0 overflow-hidden dotgrid">
@@ -358,7 +357,20 @@ function DetailView() {
           );
         })()}
       </div>
-      <DetailInspector img={img} />
+      {/* Inspector collapse strip — always visible 16 px strip at the seam.
+          Clicking collapses/expands the 260px inspector so the image column
+          can reclaim width on narrower screens (PackageSidebar + Inspector = 600px). */}
+      <button
+        onClick={() => setInspectorOpen(o => !o)}
+        tabIndex={-1}
+        title={inspectorOpen ? 'Hide image info' : 'Show image info'}
+        className="w-4 shrink-0 flex items-center justify-center border-l border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-slate-600 hover:text-slate-300 transition-colors"
+      >
+        <span className="text-[11px] leading-none select-none">
+          {inspectorOpen ? '›' : '‹'}
+        </span>
+      </button>
+      {inspectorOpen && <DetailInspector img={img} />}
     </div>
   );
 }
