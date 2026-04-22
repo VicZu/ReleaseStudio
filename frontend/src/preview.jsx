@@ -305,44 +305,58 @@ function DetailView() {
           )}
         </div>
 
-        {/* Filmstrip — fixed height, never pushed off-screen */}
-        <div className="shrink-0 border-t border-slate-800 px-2 py-1.5 flex items-center gap-1 bg-slate-900/60">
-          {/* Prev button — large hit area, visible contrast.
-              tabIndex=-1 keeps keyboard focus on the page so the keydown handler
-              fires on window instead of scrolling the filmstrip container. */}
-          <button
-            onClick={goPrev}
-            disabled={effectiveIdx === 0}
-            tabIndex={-1}
-            title="Previous (←)"
-            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
-          >‹</button>
+        {/* Filmstrip — fixed height, never pushed off-screen.
+            WINDOW: always slice exactly FILM_WINDOW thumbnails (or fewer only at
+            the very start/end of a tiny set) so the content width is constant and
+            overflow-x never activates → no scrollbar → row height is stable. */}
+        {(() => {
+          const FILM_WINDOW = 19;
+          // Centre the window around effectiveIdx; slide back at end of list
+          let filmStart = Math.max(0, effectiveIdx - 9);
+          let filmEnd   = Math.min(filteredImages.length, filmStart + FILM_WINDOW);
+          if (filmEnd - filmStart < FILM_WINDOW) filmStart = Math.max(0, filmEnd - FILM_WINDOW);
+          const filmSlice = filteredImages.slice(filmStart, filmEnd);
+          return (
+            <div className="shrink-0 border-t border-slate-800 px-2 py-1.5 flex items-center gap-1 bg-slate-900/60">
+              {/* Prev button — tabIndex=-1: keeps focus on window so keydown handler
+                  fires on window rather than scrolling any container */}
+              <button
+                onClick={goPrev}
+                disabled={effectiveIdx === 0}
+                tabIndex={-1}
+                title="Previous (←)"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
+              >‹</button>
 
-          {/* Thumbnail filmstrip */}
-          <div className="flex-1 overflow-x-auto no-scrollbar flex gap-1 py-0.5">
-            {filteredImages.slice(Math.max(0, effectiveIdx - 7), effectiveIdx + 12).map(it => (
-              <button key={it.id} onClick={() => setSelectedImg(it)} className="shrink-0 w-14">
-                <Thumb img={it} displaySrc={thumbDisplaySrc(it, viewMode)} size="xs" selected={it.id === img.id} overlay={viewMode !== 'raw'} />
-              </button>
-            ))}
-          </div>
+              {/* Thumbnail strip — overflow-hidden (NOT overflow-x-auto) so no
+                  scrollbar can ever appear; pre-windowed slice means no content
+                  is lost, only off-window frames are excluded from the DOM */}
+              <div className="flex-1 overflow-hidden flex gap-1 py-0.5">
+                {filmSlice.map(it => (
+                  <button key={`${it.run_id}:${it.id}`} onClick={() => setSelectedImg(it)} className="shrink-0 w-14">
+                    <Thumb img={it} displaySrc={thumbDisplaySrc(it, viewMode)} size="xs" selected={it.id === img.id && it.run_id === img.run_id} overlay={viewMode !== 'raw'} />
+                  </button>
+                ))}
+              </div>
 
-          {/* Next button */}
-          <button
-            onClick={goNext}
-            disabled={effectiveIdx === filteredImages.length - 1}
-            tabIndex={-1}
-            title="Next (→)"
-            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
-          >›</button>
+              {/* Next button */}
+              <button
+                onClick={goNext}
+                disabled={effectiveIdx === filteredImages.length - 1}
+                tabIndex={-1}
+                title="Next (→)"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
+              >›</button>
 
-          <span className="text-[10px] text-slate-500 tabular-nums ml-1 shrink-0">
-            {effectiveIdx + 1} / {filteredImages.length}
-            {filteredImages.length < images.length && (
-              <span className="text-slate-700 ml-1">of {images.length}</span>
-            )}
-          </span>
-        </div>
+              <span className="text-[10px] text-slate-500 tabular-nums ml-1 shrink-0">
+                {effectiveIdx + 1} / {filteredImages.length}
+                {filteredImages.length < images.length && (
+                  <span className="text-slate-700 ml-1">of {images.length}</span>
+                )}
+              </span>
+            </div>
+          );
+        })()}
       </div>
       <DetailInspector img={img} />
     </div>
