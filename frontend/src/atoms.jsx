@@ -70,20 +70,28 @@ function CheckRow({ checked, onChange, children, disabled, right, tone = 'cyan',
 }
 
 // Segmented button group
+// Options can be strings, {value, label} or {value, label, disabled, title}
 function Segmented({ options, value, onChange, size = 'sm' }) {
   const pad = size === 'xs' ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1 text-[11px]';
   return (
     <div className="inline-flex bg-slate-950 border border-slate-800 rounded overflow-hidden">
       {options.map(opt => {
-        const v = typeof opt === 'string' ? opt : opt.value;
-        const l = typeof opt === 'string' ? opt : opt.label;
-        const active = v === value;
+        const v        = typeof opt === 'string' ? opt : opt.value;
+        const l        = typeof opt === 'string' ? opt : opt.label;
+        const disabled = typeof opt === 'object' && opt.disabled;
+        const tip      = typeof opt === 'object' && opt.title;
+        const active   = v === value;
         return (
           <button
             key={v}
-            onClick={() => onChange(v)}
+            onClick={() => !disabled && onChange(v)}
+            title={tip || undefined}
             className={`${pad} uppercase tracking-wider transition-colors border-r border-slate-800 last:border-r-0 ${
-              active ? 'bg-cyan-500/15 text-cyan-300' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              disabled
+                ? 'text-slate-700 cursor-not-allowed'
+                : active
+                  ? 'bg-cyan-500/15 text-cyan-300'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
             }`}
           >
             {l}

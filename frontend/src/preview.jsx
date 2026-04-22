@@ -3,18 +3,37 @@ import { useAppState } from './state.jsx'
 import { Dot, Chip, Card, CheckRow, Segmented, Pill, Thumb, PreviewStage } from './atoms.jsx'
 import { DataCardTab, ClassesTab, ChangelogTab } from './datacard.jsx'
 
+// Artifact → viewMode dependency map.
+// A mode is enabled only if its required artifact is selected in the release config.
+function modeEnabled(mode, artifacts) {
+  if (mode === 'raw')         return true; // always available
+  if (mode === 'resized')     return !!artifacts.resized;
+  if (mode === 'crop')        return !!artifacts.crops;
+  if (mode === 'overlay')     return !!artifacts.overlays;
+  if (mode === 'raw+overlay') return !!artifacts.ann_sam;
+  if (mode === 'customer')    return true;
+  return true;
+}
+
 function PreviewToolbar() {
   const { viewMode, setViewMode, gridOrDetail, setGridOrDetail, compareMode, setCompareMode, artifacts } = useAppState();
+
   const modes = [
-    { value: 'raw', label: 'RAW' },
-    { value: 'resized', label: 'RESIZED' },
-    { value: 'crop', label: 'CROP' },
-    { value: 'overlay', label: 'OVERLAY' },
-    { value: 'raw+overlay', label: 'RAW + OVERLAY' },
-    { value: 'customer', label: 'CUSTOMER PREVIEW' },
+    { value: 'raw',         label: 'RAW' },
+    { value: 'resized',     label: 'RESIZED',          disabled: !modeEnabled('resized', artifacts),     title: artifacts.resized     ? undefined : 'Enable "Resized images" artifact to preview' },
+    { value: 'crop',        label: 'CROP',             disabled: !modeEnabled('crop', artifacts),        title: artifacts.crops       ? undefined : 'Enable "Cropped ROI" artifact to preview' },
+    { value: 'overlay',     label: 'OVERLAY',          disabled: !modeEnabled('overlay', artifacts),     title: artifacts.overlays    ? undefined : 'Enable "Overlays" artifact to preview' },
+    { value: 'raw+overlay', label: 'RAW + OVERLAY',    disabled: !modeEnabled('raw+overlay', artifacts), title: artifacts.ann_sam     ? undefined : 'Enable "SAM JSON" artifact to preview' },
+    { value: 'customer',    label: 'CUSTOMER PREVIEW' },
   ];
+
+  // If the current viewMode just got disabled (artifact unchecked), fall back to raw
+  React.useEffect(() => {
+    if (!modeEnabled(viewMode, artifacts)) setViewMode('raw');
+  }, [artifacts]);
+
   return (
-    <div className="flex items-center gap-3 px-4 py-2 border-b border-slate-800 bg-slate-900/40">
+    <div className="flex items-center gap-3 px-4 py-2 border-b border-slate-800 bg-slate-900/40 shrink-0">
       <div className="flex items-center gap-2">
         <span className="text-[10px] uppercase tracking-widest text-slate-600">View</span>
         <Segmented options={modes} value={viewMode} onChange={setViewMode} />
@@ -28,12 +47,6 @@ function PreviewToolbar() {
       <button onClick={() => setCompareMode(!compareMode)} className={`text-[11px] px-2 py-1 rounded border ${compareMode ? 'border-cyan-600 bg-cyan-950/50 text-cyan-300' : 'border-slate-800 text-slate-400 hover:text-slate-200'}`}>
         Compare ⇆
       </button>
-      <div className="ml-auto flex items-center gap-2 text-[11px] text-slate-500">
-        <button className="hover:text-slate-200">Fit</button>
-        <button className="hover:text-slate-200">100%</button>
-        <button className="hover:text-slate-200">+</button>
-        <button className="hover:text-slate-200">−</button>
-      </div>
     </div>
   );
 }
@@ -56,35 +69,84 @@ function getModeFilteredImages(images, viewMode) {
 }
 
 function GridView() {
-  const { images, sampleSize, setSampleSize, selectedImg, setSelectedImg, setGridOrDetail, viewMode } = useAppState();
+  const { images, sampleSize, setSampleSize, selectedImg, setSelectedImg, setGridOrDetail, viewMode, selectedRuns } = useAppState();
   const overlay = viewMode === 'overlay' || viewMode === 'raw+overlay' || viewMode === 'customer';
 
-  const filteredImages = React.useMemo(() => getModeFilteredImages(images, viewMode), [images, viewMode]);
-  const visible = filteredImages.slice(0, sampleSize);
+  const [page, setPage] = React.useState(0);
+  const [runFilter, setRunFilter] = React.useState('all');
+
+  // Unique run IDs present in the image set
+  const runIds = React.useMemo(() => [...new Set(images.map(i => i.run_id))], [images]);
+
+  // Apply run filter first, then mode filter
+  const runFiltered = React.useMemo(
+    () => runFilter === 'all' ? images : images.filter(i => i.run_id === runFilter),
+    [images, runFilter],
+  );
+  const filteredImages = React.useMemo(() => getModeFilteredImages(runFiltered, viewMode), [runFiltered, viewMode]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredImages.length / sampleSize));
+  const safePage  = Math.min(page, pageCount - 1);
+  const visible   = filteredImages.slice(safePage * sampleSize, (safePage + 1) * sampleSize);
   const isFiltered = filteredImages.length < images.length;
 
+  // Reset to page 0 whenever filter or mode changes
+  React.useEffect(() => { setPage(0); }, [filteredImages.length, viewMode, runFilter]);
+
+  const rangeStart = safePage * sampleSize + 1;
+  const rangeEnd   = Math.min((safePage + 1) * sampleSize, filteredImages.length);
+
   return (
-    <div className="flex-1 overflow-y-auto p-4">
-      <div className="flex items-center justify-between mb-3 text-[11px] text-slate-400">
-        <span>
-          Showing <span className="text-slate-100">{visible.length}</span> of{' '}
-          {isFiltered ? (
-            <>
-              <span className="text-slate-100">{filteredImages.length}</span> {viewMode} images
-              <span className="text-slate-600 ml-1">({images.length} total)</span>
-            </>
-          ) : (
-            <><span className="text-slate-100">{images.length}</span> accepted images</>
-          )}
+    <div className="flex-1 overflow-y-auto p-4 min-h-0">
+      {/* Header: count + run filter + page size + pagination */}
+      <div className="flex items-center gap-3 mb-3 text-[11px] text-slate-400 flex-wrap">
+        <span className="shrink-0">
+          Showing <span className="text-slate-100">{rangeStart}–{rangeEnd}</span> of{' '}
+          <span className="text-slate-100">{filteredImages.length}</span>
+          {isFiltered && <span className="text-slate-600 ml-1">({images.length} total)</span>}
         </span>
-        <div className="flex items-center gap-2">
-          <span className="text-slate-600">sample</span>
-          <Segmented options={[12,24,48,96].map(n=>({value:n,label:String(n)}))} value={sampleSize} onChange={setSampleSize} size="xs" />
+
+        {/* Run jump dropdown */}
+        {runIds.length > 1 && (
+          <select
+            value={runFilter}
+            onChange={e => setRunFilter(e.target.value)}
+            className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-300 focus:outline-none focus:border-cyan-700 cursor-pointer"
+          >
+            <option value="all">All runs ({runIds.length})</option>
+            {runIds.map(id => (
+              <option key={id} value={id}>{id}</option>
+            ))}
+          </select>
+        )}
+
+        <div className="flex items-center gap-2 ml-auto">
+          <span className="text-slate-600">per page</span>
+          <Segmented options={[12,24,48,96].map(n=>({value:n,label:String(n)}))} value={sampleSize} onChange={v => { setSampleSize(v); setPage(0); }} size="xs" />
         </div>
+
+        {/* Page navigation */}
+        {pageCount > 1 && (
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setPage(p => Math.max(0, p - 1))}
+              disabled={safePage === 0}
+              className="w-6 h-6 flex items-center justify-center rounded border border-slate-800 text-slate-400 hover:text-slate-100 hover:border-slate-600 disabled:opacity-30 disabled:cursor-not-allowed text-[11px]"
+            >‹</button>
+            <span className="text-[10px] text-slate-500 tabular-nums px-1">{safePage + 1} / {pageCount}</span>
+            <button
+              onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))}
+              disabled={safePage === pageCount - 1}
+              className="w-6 h-6 flex items-center justify-center rounded border border-slate-800 text-slate-400 hover:text-slate-100 hover:border-slate-600 disabled:opacity-30 disabled:cursor-not-allowed text-[11px]"
+            >›</button>
+          </div>
+        )}
       </div>
+
       {filteredImages.length === 0 ? (
         <div className="py-20 text-center text-slate-600 text-[13px]">
-          No images have <span className="text-slate-400">{viewMode}</span> content for the selected runs.
+          No images have <span className="text-slate-400">{viewMode}</span> content
+          {runFilter !== 'all' && <span> in run <span className="text-slate-400">{runFilter}</span></span>}.
         </div>
       ) : (
         <div className="grid grid-cols-6 gap-2">
@@ -173,14 +235,30 @@ function DetailView() {
   const { selectedImg, setSelectedImg, images, viewMode, compareMode } = useAppState();
 
   // Only navigate within images that have content for this mode.
-  // Images without overlay/crop/annotation are not shown — no raw substitution.
   const filteredImages = React.useMemo(() => getModeFilteredImages(images, viewMode), [images, viewMode]);
 
-  // If selectedImg is not in the filtered set (e.g. just switched modes), fall
-  // back to the first filtered image rather than showing a raw substitute.
   const idx = filteredImages.findIndex(i => i.id === selectedImg?.id);
   const effectiveIdx = idx >= 0 ? idx : 0;
   const img = filteredImages[effectiveIdx] || null;
+
+  const goPrev = React.useCallback(() => {
+    if (effectiveIdx > 0) setSelectedImg(filteredImages[effectiveIdx - 1]);
+  }, [effectiveIdx, filteredImages]);
+
+  const goNext = React.useCallback(() => {
+    if (effectiveIdx < filteredImages.length - 1) setSelectedImg(filteredImages[effectiveIdx + 1]);
+  }, [effectiveIdx, filteredImages]);
+
+  // Keyboard ← → navigation
+  React.useEffect(() => {
+    const handler = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft')  goPrev();
+      if (e.key === 'ArrowRight') goNext();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [goPrev, goNext]);
 
   if (!img) {
     return (
@@ -191,45 +269,59 @@ function DetailView() {
   }
 
   return (
-    <div className="flex-1 flex min-h-0">
-      <div className="flex-1 flex flex-col min-w-0">
-        <div className="flex-1 p-4 min-h-0 dotgrid">
+    // min-h-0 on BOTH the outer row AND the inner column prevents flex children from
+    // overflowing their allocated space and pushing the filmstrip off-screen.
+    <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        {/* Image area — overflow-hidden prevents any bleed */}
+        <div className="flex-1 p-4 min-h-0 overflow-hidden dotgrid">
           {compareMode ? (
             <div className="grid grid-cols-2 gap-3 h-full">
-              <div className="relative h-full flex flex-col">
+              <div className="relative h-full flex flex-col min-h-0">
                 <div className="absolute top-2 left-2 z-10"><Chip tone="slate">LEFT · RAW</Chip></div>
                 <div className="flex-1 min-h-0"><PreviewStage img={img} mode="raw" /></div>
               </div>
-              <div className="relative h-full flex flex-col">
+              <div className="relative h-full flex flex-col min-h-0">
                 <div className="absolute top-2 left-2 z-10"><Chip tone="cyan">RIGHT · RAW + OVERLAY</Chip></div>
                 <div className="flex-1 min-h-0"><PreviewStage img={img} mode="raw+overlay" /></div>
               </div>
             </div>
           ) : (
-            <div className="h-full"><PreviewStage img={img} mode={viewMode} /></div>
+            <div className="h-full min-h-0"><PreviewStage img={img} mode={viewMode} /></div>
           )}
         </div>
-        {/* Filmstrip — only filtered images, navigation stays within the set */}
-        <div className="border-t border-slate-800 px-3 py-2 flex items-center gap-2 bg-slate-900/40">
+
+        {/* Filmstrip — fixed height, never pushed off-screen */}
+        <div className="shrink-0 border-t border-slate-800 px-2 py-1.5 flex items-center gap-1 bg-slate-900/60">
+          {/* Prev button — large hit area, visible contrast */}
           <button
-            onClick={() => setSelectedImg(filteredImages[Math.max(0, effectiveIdx - 1)])}
-            className="text-slate-500 hover:text-slate-200 text-sm px-2"
+            onClick={goPrev}
+            disabled={effectiveIdx === 0}
+            title="Previous (←)"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
           >‹</button>
-          <div className="flex-1 overflow-x-auto no-scrollbar flex gap-1.5 py-1">
-            {filteredImages.slice(Math.max(0, effectiveIdx - 6), effectiveIdx + 10).map(it => (
+
+          {/* Thumbnail filmstrip */}
+          <div className="flex-1 overflow-x-auto no-scrollbar flex gap-1 py-0.5">
+            {filteredImages.slice(Math.max(0, effectiveIdx - 7), effectiveIdx + 12).map(it => (
               <button key={it.id} onClick={() => setSelectedImg(it)} className="shrink-0 w-14">
                 <Thumb img={it} displaySrc={thumbDisplaySrc(it, viewMode)} size="xs" selected={it.id === img.id} overlay={viewMode !== 'raw'} />
               </button>
             ))}
           </div>
+
+          {/* Next button */}
           <button
-            onClick={() => setSelectedImg(filteredImages[Math.min(filteredImages.length - 1, effectiveIdx + 1)])}
-            className="text-slate-500 hover:text-slate-200 text-sm px-2"
+            onClick={goNext}
+            disabled={effectiveIdx === filteredImages.length - 1}
+            title="Next (→)"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
           >›</button>
-          <span className="text-[10px] text-slate-600 tabular-nums ml-2">
+
+          <span className="text-[10px] text-slate-500 tabular-nums ml-1 shrink-0">
             {effectiveIdx + 1} / {filteredImages.length}
             {filteredImages.length < images.length && (
-              <span className="ml-1 text-slate-700">({images.length} total)</span>
+              <span className="text-slate-700 ml-1">of {images.length}</span>
             )}
           </span>
         </div>
@@ -508,7 +600,9 @@ function WorkspaceTabs() {
     { k: 'manifest',  label: 'Manifest',     hint: 'machine summary' },
   ];
   return (
-    <div className="flex items-stretch border-b border-slate-800 bg-slate-900/60 shrink-0 overflow-x-auto no-scrollbar">
+    // no-scrollbar hides the native scrollbar on Windows (now properly defined in index.css)
+    // overflow-x-auto lets tabs scroll horizontally if the panel is too narrow
+    <div className="flex border-b border-slate-800 bg-slate-900/60 shrink-0 overflow-x-auto no-scrollbar">
       {tabs.map(t => (
         <button
           key={t.k}

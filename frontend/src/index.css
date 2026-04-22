@@ -54,16 +54,31 @@ body {
   margin: 0;
 }
 
+/* Release Studio app — full viewport, no centering */
 #root {
-  width: 1126px;
+  width: 100%;
   max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
+  margin: 0;
+  text-align: left;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+}
+
+/* Hide scrollbars while keeping scroll functionality */
+.no-scrollbar {
+  scrollbar-width: none;          /* Firefox */
+  -ms-overflow-style: none;       /* IE / Edge legacy */
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;                  /* Chrome / Safari / Chromium-Edge */
+}
+
+/* Dot-grid background for preview staging area */
+.dotgrid {
+  background-image: radial-gradient(circle, #334155 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 h1,
