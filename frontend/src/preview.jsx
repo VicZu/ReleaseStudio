@@ -233,13 +233,13 @@ function DetailInspector({ img }) {
 
 // ─── Auto-collapse threshold ────────────────────────────────────────────────
 // PackageSidebar = 480px.  Outer row = viewport − 480px.
-// At 1512px viewport: outer row = 1032px.
-// Inspector open  (260px) + strip (16px) → image = 756px  ← comfortable
-// Inspector closed          + strip (16px) → image = 1016px ← wide-detail
-// Auto-close below 840px outer row (image would be < 564px with inspector).
+// Inspector should be open by default on all reasonable screen sizes.
+// It only auto-closes when the outer row is genuinely tiny (< 600px) so
+// the image area never goes wide enough to create excessive dark "shoulders"
+// from object-contain letterboxing.
 const SIDEBAR_WIDTH                  = 480; // must match package.jsx w-[480px]
-const INSPECTOR_AUTO_OPEN_THRESHOLD  = 880; // px — outer row width to auto-open
-const INSPECTOR_AUTO_CLOSE_THRESHOLD = 800; // px — hysteresis: auto-close below
+const INSPECTOR_AUTO_OPEN_THRESHOLD  = 560; // px — auto-open above this (nearly always)
+const INSPECTOR_AUTO_CLOSE_THRESHOLD = 520; // px — only collapse on very narrow viewports
 
 function DetailView() {
   const { selectedImg, setSelectedImg, images, viewMode, compareMode, runFilter } = useAppState();
@@ -247,14 +247,17 @@ function DetailView() {
   const outerRef     = React.useRef(null);
   const userOverride = React.useRef(false); // true once the user manually clicks the toggle
 
-  // Seed open/closed from current window width so it's correct on first render
-  const [inspectorOpen, setInspectorOpen] = React.useState(
-    () => (window.innerWidth - SIDEBAR_WIDTH) >= INSPECTOR_AUTO_OPEN_THRESHOLD,
-  );
+  // Default open — prevents wide "shoulder" letterboxing on the image.
+  // Auto-closes only on very narrow screens (< INSPECTOR_AUTO_CLOSE_THRESHOLD).
+  const [inspectorOpen, setInspectorOpen] = React.useState(true);
 
-  // Reset userOverride whenever we re-enter Detail view (viewMode / images change)
-  // so the responsive behaviour kicks in fresh each time.
-  React.useEffect(() => { userOverride.current = false; }, []);
+  // Re-open inspector every time the user enters Detail view (grid→detail switch)
+  // unless the viewport is genuinely too narrow.
+  React.useEffect(() => {
+    userOverride.current = false;
+    const availableWidth = window.innerWidth - SIDEBAR_WIDTH;
+    setInspectorOpen(availableWidth >= INSPECTOR_AUTO_OPEN_THRESHOLD);
+  }, []);
 
   // ResizeObserver: watches the outer row and auto-toggles the inspector.
   React.useEffect(() => {
