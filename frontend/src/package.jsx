@@ -379,7 +379,7 @@ function VariantsCard() {
 
 function PackageSidebar() {
   return (
-    <aside className="w-[340px] shrink-0 border-l border-slate-800 bg-slate-950 flex flex-col h-full">
+    <aside className="w-[480px] shrink-0 border-l border-slate-800 bg-slate-950 flex flex-col h-full">
       <div className="px-4 py-3 border-b border-slate-800/80">
         <h2 className="text-[11px] uppercase tracking-[0.2em] text-slate-500">Release</h2>
       </div>

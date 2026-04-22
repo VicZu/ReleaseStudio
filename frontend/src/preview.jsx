@@ -232,13 +232,14 @@ function DetailInspector({ img }) {
 }
 
 // ─── Auto-collapse threshold ────────────────────────────────────────────────
-// The outer row available width = viewport − PackageSidebar(340px).
-// Comfortable image column minimum = 700px.
-// With inspector (260px) + toggle strip (16px) → need 976px outer-row width.
-// Below this threshold we auto-collapse; above we auto-expand (unless the user
-// has manually overridden the state since last entering Detail view).
-const INSPECTOR_AUTO_OPEN_THRESHOLD  = 980; // px — outer row width
-const INSPECTOR_AUTO_CLOSE_THRESHOLD = 900; // px — hysteresis to avoid flicker
+// PackageSidebar = 480px.  Outer row = viewport − 480px.
+// At 1512px viewport: outer row = 1032px.
+// Inspector open  (260px) + strip (16px) → image = 756px  ← comfortable
+// Inspector closed          + strip (16px) → image = 1016px ← wide-detail
+// Auto-close below 840px outer row (image would be < 564px with inspector).
+const SIDEBAR_WIDTH                  = 480; // must match package.jsx w-[480px]
+const INSPECTOR_AUTO_OPEN_THRESHOLD  = 880; // px — outer row width to auto-open
+const INSPECTOR_AUTO_CLOSE_THRESHOLD = 800; // px — hysteresis: auto-close below
 
 function DetailView() {
   const { selectedImg, setSelectedImg, images, viewMode, compareMode, runFilter } = useAppState();
@@ -248,7 +249,7 @@ function DetailView() {
 
   // Seed open/closed from current window width so it's correct on first render
   const [inspectorOpen, setInspectorOpen] = React.useState(
-    () => (window.innerWidth - 340) >= INSPECTOR_AUTO_OPEN_THRESHOLD,
+    () => (window.innerWidth - SIDEBAR_WIDTH) >= INSPECTOR_AUTO_OPEN_THRESHOLD,
   );
 
   // Reset userOverride whenever we re-enter Detail view (viewMode / images change)
