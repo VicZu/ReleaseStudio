@@ -122,7 +122,7 @@ function GridView() {
 
         <div className="flex items-center gap-2 ml-auto">
           <span className="text-slate-600">per page</span>
-          <Segmented options={[12,24,48,96].map(n=>({value:n,label:String(n)}))} value={sampleSize} onChange={v => { setSampleSize(v); setPage(0); }} size="xs" />
+          <Segmented options={[10,25,50,100].map(n=>({value:n,label:String(n)}))} value={sampleSize} onChange={v => { setSampleSize(v); setPage(0); }} size="xs" />
         </div>
 
         {/* Page navigation */}
@@ -149,7 +149,7 @@ function GridView() {
           {runFilter !== 'all' && <span> in run <span className="text-slate-400">{runFilter}</span></span>}.
         </div>
       ) : (
-        <div className="grid grid-cols-6 gap-2">
+        <div className="grid grid-cols-5 gap-2">
           {visible.map(img => (
             <div key={img.id} className="relative group">
               <Thumb

@@ -331,7 +331,7 @@ function AppStateProvider({ children }) {
 
   // output
   const [outputPath, setOutputPath] = React.useState('D:/releases/outbound');
-  const [sampleSize, setSampleSize] = React.useState(24);
+  const [sampleSize, setSampleSize] = React.useState(25);
 
   // run selector drawer
   const [runSelectorOpen, setRunSelectorOpen] = React.useState(false);
