@@ -231,9 +231,51 @@ function DetailInspector({ img }) {
   );
 }
 
+// ─── Auto-collapse threshold ────────────────────────────────────────────────
+// The outer row available width = viewport − PackageSidebar(340px).
+// Comfortable image column minimum = 700px.
+// With inspector (260px) + toggle strip (16px) → need 976px outer-row width.
+// Below this threshold we auto-collapse; above we auto-expand (unless the user
+// has manually overridden the state since last entering Detail view).
+const INSPECTOR_AUTO_OPEN_THRESHOLD  = 980; // px — outer row width
+const INSPECTOR_AUTO_CLOSE_THRESHOLD = 900; // px — hysteresis to avoid flicker
+
 function DetailView() {
   const { selectedImg, setSelectedImg, images, viewMode, compareMode, runFilter } = useAppState();
-  const [inspectorOpen, setInspectorOpen] = React.useState(true);
+
+  const outerRef     = React.useRef(null);
+  const userOverride = React.useRef(false); // true once the user manually clicks the toggle
+
+  // Seed open/closed from current window width so it's correct on first render
+  const [inspectorOpen, setInspectorOpen] = React.useState(
+    () => (window.innerWidth - 340) >= INSPECTOR_AUTO_OPEN_THRESHOLD,
+  );
+
+  // Reset userOverride whenever we re-enter Detail view (viewMode / images change)
+  // so the responsive behaviour kicks in fresh each time.
+  React.useEffect(() => { userOverride.current = false; }, []);
+
+  // ResizeObserver: watches the outer row and auto-toggles the inspector.
+  React.useEffect(() => {
+    const el = outerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      if (userOverride.current) return; // user chose explicitly — leave it alone
+      const w = entry.contentRect.width;
+      setInspectorOpen(prev => {
+        if (!prev && w >= INSPECTOR_AUTO_OPEN_THRESHOLD)  return true;
+        if ( prev && w <  INSPECTOR_AUTO_CLOSE_THRESHOLD) return false;
+        return prev; // no change
+      });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const toggleInspector = () => {
+    userOverride.current = true;      // user is explicitly controlling it
+    setInspectorOpen(o => !o);
+  };
 
   // Respect the same run filter that GridView uses, then apply mode filtering.
   // This ensures clicking an image in a filtered grid opens the correct image in
@@ -284,7 +326,7 @@ function DetailView() {
   return (
     // min-h-0 on BOTH the outer row AND the inner column prevents flex children from
     // overflowing their allocated space and pushing the filmstrip off-screen.
-    <div className="flex-1 flex min-h-0 overflow-hidden">
+    <div ref={outerRef} className="flex-1 flex min-h-0 overflow-hidden">
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Image area — overflow-hidden prevents any bleed */}
         <div className="flex-1 p-4 min-h-0 overflow-hidden dotgrid">
@@ -361,9 +403,9 @@ function DetailView() {
           Clicking collapses/expands the 260px inspector so the image column
           can reclaim width on narrower screens (PackageSidebar + Inspector = 600px). */}
       <button
-        onClick={() => setInspectorOpen(o => !o)}
+        onClick={toggleInspector}
         tabIndex={-1}
-        title={inspectorOpen ? 'Hide image info' : 'Show image info'}
+        title={inspectorOpen ? 'Hide image info (auto-collapses on narrow screens)' : 'Show image info'}
         className="w-4 shrink-0 flex items-center justify-center border-l border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-slate-600 hover:text-slate-300 transition-colors"
       >
         <span className="text-[11px] leading-none select-none">

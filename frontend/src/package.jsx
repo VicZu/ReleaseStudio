@@ -378,10 +378,16 @@ function VariantsCard() {
 }
 
 function PackageSidebar() {
+  const { tab, gridOrDetail } = useAppState();
+  // In Detail preview mode the inspector panel (260px) + this sidebar compete
+  // for horizontal space. Narrow to 280px (saves 60px) so the image column
+  // stays comfortable without hiding any cards.
+  const isDetailMode = tab === 'preview' && gridOrDetail === 'detail';
   return (
-    <aside className="w-[340px] shrink-0 border-l border-slate-800 bg-slate-950 flex flex-col h-full">
-      <div className="px-4 py-3 border-b border-slate-800/80">
+    <aside className={`${isDetailMode ? 'w-[280px]' : 'w-[340px]'} shrink-0 border-l border-slate-800 bg-slate-950 flex flex-col h-full transition-[width] duration-150`}>
+      <div className="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between">
         <h2 className="text-[11px] uppercase tracking-[0.2em] text-slate-500">Release</h2>
+        {isDetailMode && <span className="text-[9px] text-slate-700 uppercase tracking-wider">compact</span>}
       </div>
       <div className="flex-1 overflow-y-auto no-scrollbar p-3 space-y-3">
         <ReleaseIdentityCard />
