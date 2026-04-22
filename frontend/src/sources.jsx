@@ -209,21 +209,84 @@ function PrivacyCard() {
   );
 }
 
-// ── Sidebar shell ─────────────────────────────────────────────────────────────
-function SourcesSidebar() {
+// ── Full-width Sources tab (replaces the sidebar in workspace tabs) ───────────
+function SourcesTab() {
   return (
-    <aside className="w-[280px] shrink-0 border-r border-slate-800 bg-slate-950 flex flex-col h-full">
-      <div className="px-4 py-3 border-b border-slate-800/80">
-        <h2 className="text-[11px] uppercase tracking-[0.2em] text-slate-500">Sources</h2>
+    <div className="flex-1 overflow-y-auto no-scrollbar p-5 min-h-0">
+      <div className="max-w-[1100px] mx-auto grid grid-cols-3 gap-5">
+        {/* Col 1: run selector */}
+        <div className="space-y-4">
+          <SourceSummaryCard />
+        </div>
+        {/* Col 2: filters */}
+        <div className="space-y-4">
+          <FiltersCard />
+        </div>
+        {/* Col 3: privacy */}
+        <div className="space-y-4">
+          <PrivacyCard />
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        <SourceSummaryCard />
-        <ArtifactsCard />
-        <FiltersCard />
-        <PrivacyCard />
-      </div>
-    </aside>
+    </div>
   );
 }
 
-export { SourcesSidebar };
+// ── Full-width Artifacts tab ──────────────────────────────────────────────────
+function ArtifactsTab() {
+  const { artifacts } = useAppState();
+  return (
+    <div className="flex-1 overflow-y-auto no-scrollbar p-5 min-h-0">
+      <div className="max-w-[1100px] mx-auto grid grid-cols-3 gap-5">
+        {/* Col 1: artifact checklist */}
+        <div>
+          <ArtifactsCard />
+        </div>
+        {/* Col 2: derived vs present info */}
+        <div className="space-y-3 text-[12px] text-slate-400">
+          <div className="text-[10px] uppercase tracking-widest text-slate-600 mb-3">What each artifact means</div>
+          {[
+            ['Raw images',      'present',          'Original JPEGs straight from the capture rig. Always available.'],
+            ['Resized images',  'derived at build',  'Generated during build by downscaling raw images to the configured longest-edge target.'],
+            ['Cropped ROI',     'derived at build',  'Object crops extracted from each image using the SAM annotation crop_roi bounding box.'],
+            ['Overlays',        'derived · present', 'Pre-rendered overlay JPEGs already exist in the run folder. Copied as-is.'],
+            ['SAM JSON',        'present',           'Segmentation annotations from SAM3. One .sam3.json per annotated image.'],
+            ['COCO JSON',       'derived at build',  'Converted from SAM annotations into COCO instance format during build.'],
+            ['Calibration',     'present',           'Camera intrinsics / extrinsics files if the run included calibration capture.'],
+            ['Session metadata','sanitized',         'Capture session JSON with private fields (timestamps, rig IDs) stripped.'],
+            ['README.md',       'auto-generated',    'Human-readable dataset description generated from current release config.'],
+            ['manifest.json',   'auto-generated',    'Machine-readable release summary used by downstream tooling.'],
+            ['checksums.sha256','optional',          'SHA-256 digests for every file in the package for integrity verification.'],
+          ].map(([name, badge, desc]) => (
+            <div key={name} className="flex gap-3 py-1.5 border-b border-slate-900">
+              <div className="w-36 shrink-0">
+                <div className="text-slate-200 text-[12px]">{name}</div>
+                <div className="text-[10px] text-slate-600 mt-0.5">{badge}</div>
+              </div>
+              <div className="text-slate-500 text-[11px] leading-relaxed">{desc}</div>
+            </div>
+          ))}
+        </div>
+        {/* Col 3: currently selected summary */}
+        <div>
+          <div className="text-[10px] uppercase tracking-widest text-slate-600 mb-3">Selected for this release</div>
+          <div className="space-y-1">
+            {Object.entries(artifacts).filter(([,v]) => v).map(([k]) => (
+              <div key={k} className="flex items-center gap-2 text-[12px] text-emerald-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                {k}
+              </div>
+            ))}
+            {Object.entries(artifacts).filter(([,v]) => !v).map(([k]) => (
+              <div key={k} className="flex items-center gap-2 text-[12px] text-slate-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-800 shrink-0" />
+                {k}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export { SourcesTab, ArtifactsTab };

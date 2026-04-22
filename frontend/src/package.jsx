@@ -383,7 +383,7 @@ function PackageSidebar() {
       <div className="px-4 py-3 border-b border-slate-800/80">
         <h2 className="text-[11px] uppercase tracking-[0.2em] text-slate-500">Release</h2>
       </div>
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 overflow-y-auto no-scrollbar p-3 space-y-3">
         <ReleaseIdentityCard />
         <VariantsCard />
         <OutputTypeCard />

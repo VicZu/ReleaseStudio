@@ -2,6 +2,7 @@ import React from 'react'
 import { useAppState } from './state.jsx'
 import { Dot, Chip, Card, CheckRow, Segmented, Pill, Thumb, PreviewStage } from './atoms.jsx'
 import { DataCardTab, ClassesTab, ChangelogTab } from './datacard.jsx'
+import { SourcesTab, ArtifactsTab } from './sources.jsx'
 
 // Artifact → viewMode dependency map.
 // A mode is enabled only if its required artifact is selected in the release config.
@@ -250,11 +251,13 @@ function DetailView() {
   }, [effectiveIdx, filteredImages]);
 
   // Keyboard ← → navigation
+  // preventDefault() stops the browser's default arrow-key scroll behaviour on the
+  // focused filmstrip container, preventing double-scroll when using keyboard nav.
   React.useEffect(() => {
     const handler = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (e.key === 'ArrowLeft')  goPrev();
-      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft')  { e.preventDefault(); goPrev(); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -293,10 +296,13 @@ function DetailView() {
 
         {/* Filmstrip — fixed height, never pushed off-screen */}
         <div className="shrink-0 border-t border-slate-800 px-2 py-1.5 flex items-center gap-1 bg-slate-900/60">
-          {/* Prev button — large hit area, visible contrast */}
+          {/* Prev button — large hit area, visible contrast.
+              tabIndex=-1 keeps keyboard focus on the page so the keydown handler
+              fires on window instead of scrolling the filmstrip container. */}
           <button
             onClick={goPrev}
             disabled={effectiveIdx === 0}
+            tabIndex={-1}
             title="Previous (←)"
             className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
           >‹</button>
@@ -314,6 +320,7 @@ function DetailView() {
           <button
             onClick={goNext}
             disabled={effectiveIdx === filteredImages.length - 1}
+            tabIndex={-1}
             title="Next (→)"
             className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 hover:border-slate-500 disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-lg font-light"
           >›</button>
@@ -589,8 +596,11 @@ function ManifestTab() {
 }
 
 function WorkspaceTabs() {
-  const { tab, setTab, activeVariants, CLASSES, changelog } = useAppState();
+  const { tab, setTab, activeVariants, CLASSES, changelog, selectedRuns, artifacts } = useAppState();
+  const selectedArtifactCount = Object.values(artifacts).filter(Boolean).length;
   const tabs = [
+    { k: 'sources',   label: 'Sources',      hint: `${selectedRuns.length} runs selected` },
+    { k: 'artifacts', label: 'Artifacts',    hint: `${selectedArtifactCount} selected` },
     { k: 'preview',   label: 'Preview',      hint: 'what the customer will see' },
     { k: 'datacard',  label: 'Data Card',    hint: 'public-facing documentation' },
     { k: 'classes',   label: 'Classes',      hint: `${CLASSES.length} · per-class samples + splits` },
@@ -624,6 +634,8 @@ function PreviewWorkspace() {
     <div className="flex-1 min-w-0 flex flex-col bg-slate-950">
       <WorkspaceTabs />
       <div className="flex-1 min-h-0 flex">
+        {tab === 'sources'   && <SourcesTab />}
+        {tab === 'artifacts' && <ArtifactsTab />}
         {tab === 'preview'   && <PreviewTab />}
         {tab === 'datacard'  && <DataCardTab />}
         {tab === 'classes'   && <ClassesTab />}
