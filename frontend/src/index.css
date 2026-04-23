@@ -66,14 +66,10 @@ body {
   box-sizing: border-box;
 }
 
-/* Hide scrollbars while keeping scroll functionality.
-   scrollbar-gutter: stable reserves the gutter permanently so that switching
-   from no-overflow to overflow does not cause a layout height jump on Windows
-   (classic/non-overlay scrollbars reserve ~17 px when they appear). */
+/* Hide scrollbars while keeping scroll functionality. */
 .no-scrollbar {
   scrollbar-width: none;          /* Firefox */
   -ms-overflow-style: none;       /* IE / Edge legacy */
-  scrollbar-gutter: stable;       /* prevents gutter-reservation flicker on Windows */
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;                  /* Chrome / Safari / Chromium-Edge */

@@ -49,7 +49,7 @@ function StatusStrip() {
     { tone: anonymize.strip_timestamps ? 'green' : 'amber', k: 'Privacy', v: anonymize.strip_timestamps ? 'timestamps stripped' : 'timestamps exposed' },
   ];
   return (
-    <div className="h-8 bg-slate-900/50 border-b border-slate-800 flex items-center gap-6 px-4 shrink-0 overflow-x-auto no-scrollbar">
+    <div className="h-8 bg-slate-900/50 border-b border-slate-800 flex items-center gap-6 px-4 shrink-0 overflow-hidden">
       {items.map((it, i) => (
         <div key={i} className="flex items-center gap-1.5 shrink-0">
           <Dot tone={it.tone} />

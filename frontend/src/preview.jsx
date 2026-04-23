@@ -666,9 +666,7 @@ function WorkspaceTabs() {
     { k: 'manifest',  label: 'Manifest',     hint: 'machine summary' },
   ];
   return (
-    // no-scrollbar hides the native scrollbar on Windows (now properly defined in index.css)
-    // overflow-x-auto lets tabs scroll horizontally if the panel is too narrow
-    <div className="flex border-b border-slate-800 bg-slate-900/60 shrink-0 overflow-x-auto no-scrollbar">
+    <div className="flex border-b border-slate-800 bg-slate-900/60 shrink-0 overflow-hidden">
       {tabs.map(t => (
         <button
           key={t.k}
