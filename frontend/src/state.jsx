@@ -323,19 +323,13 @@ function AppStateProvider({ children }) {
   }, [selectedRuns.map(r => r.run_id).join(','), backendConnected]);
 
   // Auto-set cover to object_reference_full.jpg of the first selected run.
-  // Falls back to null (DataCard then uses coverImageId from IMAGES array).
-  // A HEAD request probes existence so we don't display a broken image.
+  // Set the URL immediately (no HEAD probe) — DataCardCover's onError handler
+  // resets coverSrc to null if the image 404s, so no broken image is shown.
   React.useEffect(() => {
-    if (!backendConnected || selectedRuns.length === 0) {
-      setCoverSrc(null);
-      return;
-    }
+    if (selectedRuns.length === 0) { setCoverSrc(null); return; }
     const run_id = selectedRuns[0].run_id;
-    const url = `${API}/api/release/images/${run_id}/setup/object_reference/object_reference_full.jpg`;
-    fetch(url, { method: 'HEAD' })
-      .then(r => { setCoverSrc(r.ok ? url : null); })
-      .catch(() => setCoverSrc(null));
-  }, [selectedRuns.map(r => r.run_id).join(','), backendConnected]);
+    setCoverSrc(`${API}/api/release/images/${run_id}/setup/object_reference/object_reference_full.jpg`);
+  }, [selectedRuns.map(r => r.run_id).join(',')]);
 
   // anonymize — controlled by license tier but user-overridable
   const [anonymize, setAnonymize] = React.useState(LICENSE_TIERS.find(t => t.id === 'commercial').privacy_defaults);
