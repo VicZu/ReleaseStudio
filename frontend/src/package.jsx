@@ -377,6 +377,118 @@ function VariantsCard() {
   );
 }
 
+function BuildCard() {
+  const s = useAppState();
+  const isIdle     = s.buildState === 'idle';
+  const isBuilding = s.buildState === 'building';
+  const isSuccess  = s.buildState === 'success';
+  const isFailure  = s.buildState === 'failure';
+
+  const counts = s.buildResult?.counts;
+  const outputPath = s.buildResult?.output_path;
+  const zipPath    = s.buildResult?.zip_path;
+
+  return (
+    <Card title="Build Release Package">
+      {/* ── Success result ─────────────────────────────────── */}
+      {isSuccess && (
+        <div className="mb-3 p-2.5 rounded border border-emerald-800/60 bg-emerald-950/20 space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-emerald-400 text-[13px]">✓</span>
+            <span className="text-[12px] font-semibold text-emerald-300">Build complete</span>
+          </div>
+          {counts && (
+            <div className="text-[11px] text-slate-400">
+              {counts.images?.toLocaleString()} images · {counts.variants} variant{counts.variants !== 1 ? 's' : ''}
+            </div>
+          )}
+          {outputPath && (
+            <div className="text-[10.5px] font-mono text-slate-500 truncate" title={outputPath}>{outputPath}</div>
+          )}
+          {(outputPath || zipPath) && (
+            <div className="flex gap-2 mt-1.5">
+              {outputPath && (
+                <button
+                  onClick={() => fetch(`http://localhost:8002/api/release/runs/${encodeURIComponent(outputPath)}/open`, { method: 'POST' }).catch(() => {})}
+                  className="text-[10.5px] px-2 py-1 rounded border border-slate-700 text-cyan-400 hover:text-cyan-300 hover:border-cyan-700"
+                >
+                  📁 Open folder
+                </button>
+              )}
+              {zipPath && (
+                <span className="text-[10.5px] px-2 py-1 rounded border border-slate-800 text-slate-400">
+                  🗜 {zipPath.split(/[\\/]/).pop()}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Failure result ─────────────────────────────────── */}
+      {isFailure && (
+        <div className="mb-3 p-2.5 rounded border border-rose-800/60 bg-rose-950/20 space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-rose-400 text-[13px]">✗</span>
+            <span className="text-[12px] font-semibold text-rose-300">Build failed</span>
+          </div>
+          {s.buildErrors.map((e, i) => (
+            <div key={i} className="text-[10.5px] text-slate-400 leading-snug">{e}</div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Progress bar ────────────────────────────────────── */}
+      {isBuilding && (
+        <div className="mb-3 space-y-2">
+          <div className="text-[11.5px] text-slate-300 truncate">{s.buildStep}</div>
+          <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-cyan-600 to-cyan-400 transition-all duration-500 ease-out"
+              style={{ width: `${s.buildProgress}%` }}
+            />
+          </div>
+          <div className="flex justify-between text-[10.5px] text-slate-600">
+            <span>{s.buildProgress}%</span>
+            <span className="animate-pulse">building…</span>
+          </div>
+        </div>
+      )}
+
+      {/* ── Build button ─────────────────────────────────────── */}
+      <button
+        onClick={s.triggerBuild}
+        disabled={s.hasErrors || isBuilding}
+        className={`w-full py-3 rounded text-[13px] font-semibold tracking-wide transition-all duration-150 ${
+          isBuilding
+            ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+            : s.hasErrors
+            ? 'bg-slate-800/60 text-slate-600 cursor-not-allowed'
+            : isSuccess
+            ? 'bg-emerald-700 hover:bg-emerald-600 text-white shadow-md shadow-emerald-950/50'
+            : 'bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-white shadow-lg shadow-cyan-950/40'
+        }`}
+      >
+        {isBuilding ? '▶ Building…' : isSuccess ? '↺ Rebuild' : '▶ Build Release Package'}
+      </button>
+
+      {/* ── Blocker hint ─────────────────────────────────────── */}
+      {s.hasErrors && !isBuilding && (
+        <p className="mt-1.5 text-[10.5px] text-rose-400 text-center">
+          Fix blockers in Release Checks above
+        </p>
+      )}
+
+      {/* ── Output location reminder ─────────────────────────── */}
+      {(isIdle || isFailure) && !s.hasErrors && (
+        <p className="mt-2 text-[10.5px] text-slate-600 text-center truncate" title={s.outputPath}>
+          → {s.outputPath || 'No output path set'}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function PackageSidebar() {
   const { tab, gridOrDetail } = useAppState();
   const compact = tab === 'preview' && gridOrDetail === 'detail';
@@ -394,6 +506,7 @@ function PackageSidebar() {
         <MetadataCard />
         <SelectedContentSummaryCard />
         <ValidationCard />
+        <BuildCard />
       </div>
     </aside>
   );

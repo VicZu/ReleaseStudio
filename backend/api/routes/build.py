@@ -1,4 +1,4 @@
-"""RS-6 API route — async build jobs with progress polling."""
+"""RS-PKG-1/2: Async build jobs with progress polling."""
 import uuid
 import threading
 import logging
@@ -14,18 +14,18 @@ from release_studio.builder import build_release
 router = APIRouter()
 log = logging.getLogger("build")
 
-# In-memory job store — single-user Phase 1, no persistence needed
+# In-memory job store — single-user, no persistence needed
 _jobs: dict[str, dict] = {}
 
-DEFAULT_OUTPUT_DIR = Path(r"C:\dev\ReleaseStudio\output")
+DEFAULT_OUTPUT_DIR = Path(r"C:\dev\ReleaseStudio\builds")
 
 
 class BuildRequest(BaseModel):
     runs: list[dict]
     pkg_name: str
-    pkg_version: str
-    pkg_distributor: str
-    pkg_description: str
+    pkg_version: str = "v1"
+    pkg_distributor: str = ""
+    pkg_description: str = ""
     citation: str = ""
     intended_use: str = ""
     out_of_scope: str = ""
@@ -39,6 +39,7 @@ class BuildRequest(BaseModel):
     classes: list[dict] = []
     variants: list[dict] = []
     artifacts: dict[str, bool] = {}
+    cover_image_id: str = ""   # e.g. "IMG000011" — used in manifest cover_image block
     kaggle: bool = False
     dry_run: bool = False
     build_zip: bool = True
@@ -88,12 +89,13 @@ def _make_cfg(req: BuildRequest) -> ReleaseConfig:
         classes=req.classes,
         variants=variant_objs,
         artifacts=req.artifacts,
+        cover_image_id=req.cover_image_id,
         kaggle=req.kaggle,
     )
 
 
 def _run_job(job_id: str, req: BuildRequest) -> None:
-    """Worker thread — runs build_release and updates _jobs[job_id]."""
+    """Worker thread — calls build_release and updates _jobs[job_id]."""
 
     def progress_cb(pct: int, step: str) -> None:
         _jobs[job_id]["progress_pct"] = pct
@@ -116,10 +118,14 @@ def _run_job(job_id: str, req: BuildRequest) -> None:
         _jobs[job_id].update({
             "status": "done" if result["success"] else "failed",
             "progress_pct": 100,
-            "step": "Complete" if result["success"] else "Failed",
+            "step": "Complete ✓" if result["success"] else "Failed ✗",
             "result": result,
         })
-        log.info("job=%s  status=%s  output=%s", job_id, _jobs[job_id]["status"], result.get("output_path"))
+        log.info(
+            "job=%s  status=%s  output=%s  images=%d",
+            job_id, _jobs[job_id]["status"],
+            result.get("output_path"), result.get("counts", {}).get("images", 0),
+        )
 
     except Exception as exc:
         log.exception("job=%s  unhandled exception: %s", job_id, exc)
@@ -127,7 +133,14 @@ def _run_job(job_id: str, req: BuildRequest) -> None:
             "status": "failed",
             "progress_pct": 0,
             "step": "Crashed",
-            "result": {"success": False, "errors": [str(exc)], "warnings": [], "counts": {}},
+            "result": {
+                "success": False,
+                "errors": [str(exc)],
+                "warnings": [],
+                "counts": {},
+                "output_path": None,
+                "zip_path": None,
+            },
         })
 
 
@@ -138,10 +151,15 @@ def post_build(req: BuildRequest) -> dict:
     _jobs[job_id] = {
         "status": "queued",
         "progress_pct": 0,
-        "step": "Queued",
+        "step": "Queued…",
         "result": None,
     }
-    log.info("build start  job=%s  pkg=%s  dry_run=%s  zip=%s", job_id, req.pkg_name, req.dry_run, req.build_zip)
+    log.info(
+        "build start  job=%s  pkg=%s  runs=%d  variants=%d  dry_run=%s  zip=%s",
+        job_id, req.pkg_name, len(req.runs),
+        len([v for v in req.variants if v.get("enabled")]),
+        req.dry_run, req.build_zip,
+    )
     t = threading.Thread(target=_run_job, args=(job_id, req), daemon=True)
     t.start()
     return {"job_id": job_id}
@@ -152,7 +170,12 @@ def list_jobs() -> dict:
     """List all known build jobs (for debugging). Must be before /{job_id} route."""
     return {
         "jobs": [
-            {"job_id": jid, "status": j["status"], "step": j["step"], "progress_pct": j["progress_pct"]}
+            {
+                "job_id": jid,
+                "status": j["status"],
+                "step": j["step"],
+                "progress_pct": j["progress_pct"],
+            }
             for jid, j in _jobs.items()
         ]
     }

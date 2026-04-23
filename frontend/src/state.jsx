@@ -481,6 +481,110 @@ function AppStateProvider({ children }) {
     const n = new Set(set); if (n.has(v)) n.delete(v); else n.add(v); setter(n);
   };
 
+  // ── Build trigger ──────────────────────────────────────────────────────────
+  const triggerBuild = React.useCallback(async () => {
+    if (hasErrors) return;
+    setBuildState('building');
+    setBuildProgress(0);
+    setBuildStep('Starting…');
+    setBuildErrors([]);
+    setBuildResult(null);
+
+    const payload = {
+      runs: selectedRuns.map(r => ({
+        run_id: r.run_id,
+        display_name: r.project || r.run_id,
+        image_count: r.image_count,
+        annotation_present: Boolean(r.annotation_present),
+        has_session_json: Boolean(r.has_session_json),
+        frame_index_path: r.frame_index_path || '',
+      })),
+      pkg_name: pkgName,
+      pkg_version: pkgVersion,
+      pkg_distributor: pkgLabel,
+      pkg_description: pkgDescription,
+      citation,
+      intended_use: intendedUse,
+      out_of_scope: outOfScope,
+      provenance,
+      task_types: [...taskTypes],
+      tags,
+      license_tier: licenseTier,
+      license_spdx: currentTier?.spdx || 'QBOT-Commercial-1.0',
+      anonymize,
+      splits,
+      classes: classes.map(c => ({ id: c.id, label: c.label, count: c.count || 0 })),
+      variants: variants.map(v => ({
+        id: v.id,
+        name: v.name,
+        enabled: v.enabled,
+        transforms: v.transforms,
+        purpose: v.purpose,
+        short: v.short,
+      })),
+      artifacts,
+      cover_image_id: coverImageId,
+      build_zip: Boolean(artifacts.zip),
+      readme_sections: readmeSections,
+      output_dir: outputPath || '',
+    };
+
+    felog('info', 'build_trigger', { pkg: pkgName, runs: selectedRuns.length, variants: variants.filter(v=>v.enabled).length });
+
+    let pollHandle = null;
+    try {
+      const res = await fetch(`${API}/api/release/build`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Build request failed (${res.status}): ${err}`);
+      }
+      const { job_id } = await res.json();
+
+      // Poll for progress every 800 ms
+      pollHandle = setInterval(async () => {
+        try {
+          const sr = await fetch(`${API}/api/release/build/${job_id}/status`);
+          if (!sr.ok) return;
+          const status = await sr.json();
+          setBuildProgress(status.progress_pct || 0);
+          setBuildStep(status.step || '');
+
+          if (status.status === 'done') {
+            clearInterval(pollHandle);
+            setBuildState('success');
+            setBuildResult(status.result || null);
+            felog('info', 'build_done', { output: status.result?.output_path, images: status.result?.counts?.images });
+          } else if (status.status === 'failed') {
+            clearInterval(pollHandle);
+            setBuildState('failure');
+            setBuildErrors(status.result?.errors || ['Build failed — check server logs.']);
+            felog('error', 'build_failed', { errors: status.result?.errors });
+          }
+        } catch (pollErr) {
+          clearInterval(pollHandle);
+          setBuildState('failure');
+          setBuildErrors([`Polling error: ${pollErr.message}`]);
+        }
+      }, 800);
+
+    } catch (err) {
+      if (pollHandle) clearInterval(pollHandle);
+      setBuildState('failure');
+      setBuildErrors([err.message]);
+      felog('error', 'build_trigger_error', { error: err.message });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    selectedRuns, pkgName, pkgVersion, pkgLabel, pkgDescription,
+    citation, intendedUse, outOfScope, provenance, taskTypes, tags,
+    licenseTier, currentTier, anonymize, splits, classes, variants,
+    artifacts, coverImageId, readmeSections, outputPath, hasErrors,
+  ]);
+
   const value = {
     RUN, RUNS, runs, setRuns, toggleRun, selectedRuns,
     runSelectorOpen, setRunSelectorOpen,
@@ -508,6 +612,7 @@ function AppStateProvider({ children }) {
     readmeSections, setReadmeSections, readmeCustomized, setReadmeCustomized,
     buildState, setBuildState, buildProgress, setBuildProgress,
     buildStep, setBuildStep, buildResult, setBuildResult, buildErrors, setBuildErrors,
+    triggerBuild,
     images, counts, sizeEst, validation, hasErrors, hasWarnings,
   };
 
