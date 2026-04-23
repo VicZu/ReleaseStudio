@@ -219,6 +219,10 @@ function AppStateProvider({ children }) {
   const toggleRun = (id) => setRuns(rs => rs.map(r => r.run_id === id ? { ...r, selected: !r.selected } : r));
   const selectedRuns = runs.filter(r => r.selected);
 
+  // paths — editable in Advanced Settings (declared HERE, before any effect that reads them)
+  const [runsRoot, setRunsRoot] = React.useState(String.raw`C:\dev\GLMCV\runs`);
+  const [outputPath, setOutputPath] = React.useState(String.raw`C:\dev\ReleaseStudio\builds`);
+
   // fetch real runs from backend — re-runs when runsRoot changes
   React.useEffect(() => {
     const params = runsRoot ? `?runs_root=${encodeURIComponent(runsRoot)}` : '';
@@ -345,9 +349,6 @@ function AppStateProvider({ children }) {
   const [annFormat, setAnnFormat] = React.useState('SAM');
   const [overlayStyle, setOverlayStyle] = React.useState({ thickness: 2, opacity: 50, labels: true, color: 'class' });
 
-  // paths — editable in Advanced Settings
-  const [runsRoot, setRunsRoot] = React.useState(String.raw`C:\dev\GLMCV\runs`);
-  const [outputPath, setOutputPath] = React.useState(String.raw`C:\dev\ReleaseStudio\builds`);
   const [sampleSize, setSampleSize] = React.useState(25);
 
   // run selector drawer
