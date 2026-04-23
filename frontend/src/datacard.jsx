@@ -359,6 +359,72 @@ function IntentScopePair() {
   );
 }
 
+// RS-DC-6 — Citation card: display-first + copy buttons
+function CitationCard() {
+  const s = useAppState();
+  const [copiedPlain, setCopiedPlain] = React.useState(false);
+  const [copiedBibtex, setCopiedBibtex] = React.useState(false);
+
+  const bibtex = `@misc{${s.pkgName.replace(/[^a-z0-9]/gi,'_').toLowerCase()}_${s.pkgVersion.toLowerCase()},
+  title        = {${s.pkgName}},
+  author       = {${s.pkgLabel}},
+  howpublished = {${s.currentTier?.visibility || 'controlled'} dataset, ${s.currentTier?.spdx}},
+  version      = {${s.pkgVersion}},
+  year         = {—}
+}`;
+
+  const copy = (text, setFlag) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setFlag(true);
+      setTimeout(() => setFlag(false), 1800);
+    }).catch(() => {});
+  };
+
+  return (
+    <Card title="Citation">
+      <p className="text-[10.5px] text-slate-500 mb-3">
+        Use this citation in papers, evaluations, and reports.
+      </p>
+
+      {/* Plain citation — display-first + copy */}
+      <div className="mb-3">
+        <div className="flex items-center justify-between mb-1">
+          <span className="text-[10px] uppercase tracking-wider text-slate-500">Plain</span>
+          <button
+            onClick={() => copy(s.citation, setCopiedPlain)}
+            className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+              copiedPlain
+                ? 'border-emerald-700 bg-emerald-950/40 text-emerald-400'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-600'
+            }`}
+          >
+            {copiedPlain ? '✓ Copied' : 'Copy'}
+          </button>
+        </div>
+        <EditableLine value={s.citation} onChange={s.setCitation} placeholder="Add a plain-text citation…" />
+      </div>
+
+      {/* BibTeX — display + copy */}
+      <div>
+        <div className="flex items-center justify-between mb-1">
+          <span className="text-[10px] uppercase tracking-wider text-slate-500">BibTeX</span>
+          <button
+            onClick={() => copy(bibtex, setCopiedBibtex)}
+            className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+              copiedBibtex
+                ? 'border-emerald-700 bg-emerald-950/40 text-emerald-400'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-600'
+            }`}
+          >
+            {copiedBibtex ? '✓ Copied' : 'Copy'}
+          </button>
+        </div>
+        <pre className="bg-slate-950 border border-slate-800 rounded p-3 text-[11px] text-slate-300 overflow-x-auto">{bibtex}</pre>
+      </div>
+    </Card>
+  );
+}
+
 // RS-DC-11 — Dynamic usability score tied to release artifacts
 function UsabilityCard() {
   const s = useAppState();
@@ -459,22 +525,7 @@ function DataCardTab() {
             {/* RS-DC-5 — Intended Use / Out of Scope semantic pair */}
             <IntentScopePair />
 
-            <Card title="Citation">
-              <EditableLine
-                value={s.citation} onChange={s.setCitation}
-                placeholder="Add a plain-text citation…"
-              />
-              <div className="mt-3">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">BibTeX preview</div>
-                <pre className="bg-slate-950 border border-slate-800 rounded p-3 text-[11px] text-slate-300 overflow-x-auto">{`@misc{${s.pkgName.replace(/[^a-z0-9]/gi,'_').toLowerCase()}_${s.pkgVersion.toLowerCase()},
-  title        = {${s.pkgName}},
-  author       = {${s.pkgLabel}},
-  howpublished = {${s.currentTier?.visibility || 'controlled'} dataset, ${s.currentTier?.spdx}},
-  version      = {${s.pkgVersion}},
-  year         = {—}
-}`}</pre>
-              </div>
-            </Card>
+            <CitationCard />
           </div>
 
           {/* Right — 1/3: trust / metadata rail */}
