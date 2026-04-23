@@ -114,6 +114,9 @@ def serve_image(run_id: str, image_path: str):
     elif image_path.startswith("crops/"):
         image_id = image_path[len("crops/"):]
         img_path = RUNS_ROOT / run_id / "internal" / "annotation" / "sam3" / "cropped_images" / f"{image_id}.jpg"
+    elif image_path.startswith("setup/"):
+        # internal/setup/** — used for object_reference cover images
+        img_path = RUNS_ROOT / run_id / "internal" / "setup" / image_path[len("setup/"):]
     else:
         img_path = RUNS_ROOT / run_id / "raw" / image_path
 

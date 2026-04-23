@@ -16,17 +16,33 @@ const TASK_LABELS = {
 // RS-DC-2 — Hero / identity block
 function DataCardCover() {
   const s = useAppState();
-  const coverImg = s.IMAGES.find(i => i.id === s.coverImageId) || s.IMAGES[0];
   const [pickerOpen, setPickerOpen] = React.useState(false);
 
   const licenseTone = s.licenseTier === 'open' ? 'green' : s.licenseTier === 'research' ? 'blue' : 'amber';
+
+  // Display priority:
+  //   1. coverSrc — object_reference URL (auto from first selected run) or user-picked src_url
+  //   2. coverImageId — fallback to IMAGES array (mock / no-backend mode)
+  const fallbackImg = s.IMAGES.find(i => i.id === s.coverImageId) || s.IMAGES[0];
+
+  // Picker images: prefer real images (have src_url), fall back to mock IMAGES
+  const pickerImages = s.images?.length ? s.images.slice(0, 24) : s.IMAGES.slice(0, 24);
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded overflow-hidden">
       <div className="flex">
         {/* Cover image */}
-        <div className="w-[280px] shrink-0 aspect-[4/3] border-r border-slate-800">
-          <Thumb img={coverImg} size="lg" overlay={false} />
+        <div className="w-[280px] shrink-0 aspect-[4/3] border-r border-slate-800 bg-slate-950 overflow-hidden relative">
+          {s.coverSrc ? (
+            <img
+              src={s.coverSrc}
+              alt="dataset cover"
+              className="absolute inset-0 w-full h-full object-cover"
+              onError={() => s.setCoverSrc(null)}
+            />
+          ) : (
+            <Thumb img={fallbackImg} size="lg" overlay={false} />
+          )}
         </div>
 
         {/* Identity */}
@@ -75,14 +91,28 @@ function DataCardCover() {
         </div>
       </div>
 
-      {/* Cover picker */}
+      {/* Cover picker — shows real release images when available */}
       {pickerOpen && (
         <div className="border-t border-slate-800 p-3 bg-slate-950">
-          <div className="text-[10px] uppercase tracking-widest text-slate-600 mb-2">Pick cover image</div>
+          <div className="text-[10px] uppercase tracking-widest text-slate-600 mb-2">
+            Pick cover image · {pickerImages.length} images
+          </div>
           <div className="grid grid-cols-12 gap-1.5">
-            {s.IMAGES.slice(0, 24).map(img => (
-              <div key={img.id} onClick={() => { s.setCoverImageId(img.id); setPickerOpen(false); }}>
-                <Thumb img={img} size="xs" selected={img.id === s.coverImageId} />
+            {pickerImages.map(img => (
+              <div
+                key={img.id}
+                onClick={() => {
+                  // Use real src_url if present, otherwise fall back to coverImageId
+                  if (img.src_url) {
+                    s.setCoverSrc(img.src_url);
+                  } else {
+                    s.setCoverSrc(null);
+                    s.setCoverImageId(img.id);
+                  }
+                  setPickerOpen(false);
+                }}
+              >
+                <Thumb img={img} size="xs" selected={img.src_url ? img.src_url === s.coverSrc : img.id === s.coverImageId} />
               </div>
             ))}
           </div>

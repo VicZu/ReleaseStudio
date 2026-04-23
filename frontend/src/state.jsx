@@ -187,6 +187,9 @@ function AppStateProvider({ children }) {
   const [outOfScope, setOutOfScope] = React.useState('Not suitable for outdoor or cluttered-scene detection. Not a substitute for customer-specific capture.');
   const [provenance, setProvenance] = React.useState('Turntable rig · 3 rpm motor · Logitech C920 RGB · 8 controlled lighting profiles · white paper backdrop · flood-fill matting.');
   const [coverImageId, setCoverImageId] = React.useState('IMG000011');
+  // coverSrc: explicit URL for the cover photo (object_reference or user-picked).
+  // null → fall back to coverImageId lookup in IMAGES array (mock mode).
+  const [coverSrc, setCoverSrc] = React.useState(null);
   const [updateCadence, setUpdateCadence] = React.useState('Monthly');
 
   // variants
@@ -317,6 +320,21 @@ function AppStateProvider({ children }) {
       cancelled = true;
       felog('info', 'frames_effect_cancelled', { runs: runIds });
     };
+  }, [selectedRuns.map(r => r.run_id).join(','), backendConnected]);
+
+  // Auto-set cover to object_reference_full.jpg of the first selected run.
+  // Falls back to null (DataCard then uses coverImageId from IMAGES array).
+  // A HEAD request probes existence so we don't display a broken image.
+  React.useEffect(() => {
+    if (!backendConnected || selectedRuns.length === 0) {
+      setCoverSrc(null);
+      return;
+    }
+    const run_id = selectedRuns[0].run_id;
+    const url = `${API}/api/release/images/${run_id}/setup/object_reference/object_reference_full.jpg`;
+    fetch(url, { method: 'HEAD' })
+      .then(r => { setCoverSrc(r.ok ? url : null); })
+      .catch(() => setCoverSrc(null));
   }, [selectedRuns.map(r => r.run_id).join(','), backendConnected]);
 
   // anonymize — controlled by license tier but user-overridable
@@ -481,7 +499,7 @@ function AppStateProvider({ children }) {
     changelog, setChangelog,
     citation, setCitation, taskTypes, setTaskTypes, tags, setTags,
     intendedUse, setIntendedUse, outOfScope, setOutOfScope, provenance, setProvenance,
-    coverImageId, setCoverImageId, updateCadence, setUpdateCadence,
+    coverImageId, setCoverImageId, coverSrc, setCoverSrc, updateCadence, setUpdateCadence,
     pkgSubtitle, setPkgSubtitle,
     classFilter, setClassFilter,
     artifacts, setArtifacts, toggleArtifact,
