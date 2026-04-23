@@ -291,10 +291,12 @@ function DetailView() {
     // overflowing their allocated space and pushing the filmstrip off-screen.
     <div className="flex-1 flex min-h-0 overflow-hidden">
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* Image area — overflow-hidden prevents any bleed */}
-        <div className="flex-1 p-4 min-h-0 overflow-hidden dotgrid">
+        {/* Image area — centres image tightly using its actual aspect ratio so the
+            dotgrid "shoulders" hug the frame instead of spreading across flex-1.
+            In compare mode we fall back to h-full grid (two frames side-by-side). */}
+        <div className="flex-1 min-h-0 overflow-hidden dotgrid flex items-center justify-center p-3">
           {compareMode ? (
-            <div className="grid grid-cols-2 gap-3 h-full">
+            <div className="w-full h-full grid grid-cols-2 gap-3">
               <div className="relative h-full flex flex-col min-h-0">
                 <div className="absolute top-2 left-2 z-10"><Chip tone="slate">LEFT · RAW</Chip></div>
                 <div className="flex-1 min-h-0"><PreviewStage img={img} mode="raw" /></div>
@@ -304,9 +306,21 @@ function DetailView() {
                 <div className="flex-1 min-h-0"><PreviewStage img={img} mode="raw+overlay" /></div>
               </div>
             </div>
-          ) : (
-            <div className="h-full min-h-0"><PreviewStage img={img} mode={viewMode} /></div>
-          )}
+          ) : (() => {
+            // Parse "W×H" or "WxH" from img.dim to constrain the container to the
+            // image's true aspect ratio. height:100% fills the flex column; width:auto
+            // is derived from the ratio; maxWidth:100% caps it at container width.
+            // This eliminates the wide dotgrid "shoulders" from object-contain letterboxing.
+            const dimMatch = (img?.dim || '').match(/(\d+)[^\d]+(\d+)/);
+            const sizeStyle = dimMatch
+              ? { aspectRatio: `${dimMatch[1]} / ${dimMatch[2]}`, height: '100%', width: 'auto', maxWidth: '100%' }
+              : { width: '100%', height: '100%' };
+            return (
+              <div className="overflow-hidden" style={sizeStyle}>
+                <PreviewStage img={img} mode={viewMode} />
+              </div>
+            );
+          })()}
         </div>
 
         {/* Filmstrip — fixed height, never pushed off-screen.

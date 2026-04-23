@@ -2,7 +2,7 @@
 
 **Date:** 2026-04-22  
 **Reporter:** Victor Zubashev (via screenshot)  
-**Status:** FIXED (commit pending)  
+**Status:** FIXED ✅  
 **Severity:** Medium — visual instability on every Next/Prev keypress; no data loss  
 
 ---

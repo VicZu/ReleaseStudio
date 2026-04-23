@@ -319,6 +319,33 @@ ValidationResult:
 
 ---
 
+## Post-Delivery QA Fixes
+
+Bugs identified and resolved after initial Phase 1 completion. All fixes are in the
+frontend only — no backend changes required.
+
+| ID | Title | Severity | Status | Files |
+|----|-------|----------|--------|-------|
+| QA-001 | Filmstrip bottom bar resizes / scrollbar visible on navigation | Medium | ✅ Fixed | `preview.jsx`, `index.css` |
+| QA-002 | Grid → Detail cross-run image mismatch (wrong image opened) | High | ✅ Fixed | `preview.jsx`, `state.jsx` |
+| QA-RS-DETAIL-003 | Detail view excessive letterbox shoulders / layout width | High | ✅ Fixed | `preview.jsx`, `package.jsx` |
+
+### QA-001 — Filmstrip resize on navigation (✅ Fixed)
+- **Root cause:** Variable slice count (12–19 thumbnails) caused `overflow-x: auto` to toggle → Windows scrollbar gutter reserved ~17 px → filmstrip row height jumped on every Nav
+- **Fix:** Constant `FILM_WINDOW = 19` slice (slide window back at edges) + `overflow-hidden` instead of `overflow-x-auto` on filmstrip strip + `scrollbar-gutter: stable` in `.no-scrollbar` CSS
+- **Report:** `Docs/QA/QA-001-filmstrip-scrollbar-resize.md`
+
+### QA-002 — Grid → Detail cross-run image mismatch (✅ Fixed)
+- **Root cause:** Two selected runs shared the same frame IDs (`000001`–`000111`). `findIndex(i => i.id === selectedImg.id)` always matched the first run's image, not the clicked run's image
+- **Fix:** (1) Lifted `runFilter` state to app level (`state.jsx`) so DetailView uses the same run filter as GridView; (2) Changed frame identity matching to `(id, run_id)` pair — `findIndex(i => i.id === id && i.run_id === run_id)`
+
+### QA-RS-DETAIL-003 — Detail view letterbox shoulders (✅ Fixed)
+- **Root cause:** Image area was `flex-1` (all remaining width); `object-contain` centred the image inside the wide container, leaving dark dotgrid shoulders. PackageSidebar fixed at 480 px wasted additional space
+- **Fix:** (1) Image wrapped in `aspect-ratio`-constrained container (from `img.dim`) with `height: 100%; width: auto; maxWidth: 100%` — dotgrid borders the container, not the image; (2) PackageSidebar compacts to 300 px in Detail mode
+- **Report:** `Docs/QA/QA-RS-DETAIL-003-detail-view-layout.md`
+
+---
+
 ## Known Deferred Items (Not Phase 1)
 
 - FE → BE wiring (REST API calls from Vite app to FastAPI) — after backend works
