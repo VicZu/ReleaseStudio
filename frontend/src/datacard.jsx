@@ -239,16 +239,45 @@ function TagEditor() {
   );
 }
 
+// RS-DC-8 — Task types with primary / secondary hierarchy
+const TASK_PRIMARY   = ['classification', 'segmentation', 'detection'];
+const TASK_SECONDARY = ['keypoint', 'pose_6dof', 'ocr'];
+
 function TaskTypePicker() {
   const s = useAppState();
-  const opts = Object.entries(TASK_LABELS);
+  const toggle = k => s.toggleInSet(s.taskTypes, s.setTaskTypes, k);
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {opts.map(([k, label]) => (
-        <Pill key={k} active={s.taskTypes.has(k)} tone="cyan" onClick={() => s.toggleInSet(s.taskTypes, s.setTaskTypes, k)}>
-          {label}
-        </Pill>
-      ))}
+    <div className="space-y-2.5">
+      {/* Primary — full visual weight */}
+      <div>
+        <div className="text-[9px] uppercase tracking-widest text-slate-600 mb-1.5">Primary</div>
+        <div className="flex flex-wrap gap-1.5">
+          {TASK_PRIMARY.map(k => (
+            <Pill key={k} active={s.taskTypes.has(k)} tone="cyan" onClick={() => toggle(k)}>
+              {TASK_LABELS[k]}
+            </Pill>
+          ))}
+        </div>
+      </div>
+      {/* Secondary — muted weight */}
+      <div>
+        <div className="text-[9px] uppercase tracking-widest text-slate-600 mb-1.5">Secondary</div>
+        <div className="flex flex-wrap gap-1.5">
+          {TASK_SECONDARY.map(k => (
+            <button
+              key={k}
+              onClick={() => toggle(k)}
+              className={`text-[11px] px-2 py-[3px] rounded border transition-colors ${
+                s.taskTypes.has(k)
+                  ? 'bg-slate-700 text-slate-100 border-slate-600'
+                  : 'bg-slate-900/40 text-slate-600 border-slate-800 hover:text-slate-400 hover:border-slate-700'
+              }`}
+            >
+              {TASK_LABELS[k]}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -544,7 +573,21 @@ function DataCardTab() {
             </Card>
 
             <Card title="Update Cadence">
-              <Segmented options={['One-time', 'Monthly', 'Quarterly', 'Continuous']} value={s.updateCadence} onChange={s.setUpdateCadence} size="xs" />
+              {/* RS-DC-10 — helper text changes with selection */}
+              {(() => {
+                const notes = {
+                  'One-time':   'Single release. No planned updates.',
+                  'Monthly':    'Planned periodic refresh approximately once per month.',
+                  'Quarterly':  'Planned refresh approximately once per quarter.',
+                  'Continuous': 'Rolling updates as new approved data becomes available.',
+                };
+                return (
+                  <div className="space-y-2">
+                    <Segmented options={['One-time', 'Monthly', 'Quarterly', 'Continuous']} value={s.updateCadence} onChange={s.setUpdateCadence} size="xs" />
+                    <p className="text-[10.5px] text-slate-500 leading-snug">{notes[s.updateCadence]}</p>
+                  </div>
+                );
+              })()}
             </Card>
 
             {/* RS-DC-11 — Dynamic usability score */}
