@@ -543,12 +543,20 @@ function DataCardTab() {
               />
             </Card>
 
-            <Card title="Provenance & Capture">
+            {/* RS-DC-4 — public-facing provenance framing */}
+            <Card
+              title="Capture & Provenance"
+              right={<span className="text-[9px] uppercase tracking-wider text-slate-600">public-facing</span>}
+            >
               <EditableBlock
                 value={s.provenance} onChange={s.setProvenance}
                 rows={3} displayClass="text-slate-300"
-                placeholder="Describe the capture setup and methodology…"
+                placeholder="e.g. Controlled turntable capture · multiple lighting conditions · accepted and reviewed images only"
               />
+              <p className="mt-2 text-[10px] text-slate-600 leading-snug">
+                Describe the collection environment and methodology in terms useful to dataset consumers.
+                Avoid internal rig identifiers or operator-level detail.
+              </p>
             </Card>
 
             {/* RS-DC-5 — Intended Use / Out of Scope semantic pair */}
