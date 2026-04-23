@@ -3,44 +3,79 @@ import { useAppState } from './state.jsx'
 import { Dot, Chip, Card, CheckRow, Segmented, Pill, Thumb, PreviewStage } from './atoms.jsx'
 
 // ============================================================
-// Data Card tab — Kaggle-style structured release documentation
+// Data Card tab — dataset landing page
 // ============================================================
 
+// Task label map shared by hero badges and picker
+const TASK_LABELS = {
+  classification: 'Classification', detection: 'Detection',
+  segmentation: 'Segmentation', keypoint: 'Keypoint / pose',
+  pose_6dof: '6DoF pose', ocr: 'OCR',
+};
+
+// RS-DC-2 — Hero / identity block
 function DataCardCover() {
   const s = useAppState();
   const coverImg = s.IMAGES.find(i => i.id === s.coverImageId) || s.IMAGES[0];
   const [pickerOpen, setPickerOpen] = React.useState(false);
+
+  const licenseTone = s.licenseTier === 'open' ? 'green' : s.licenseTier === 'research' ? 'blue' : 'amber';
+
   return (
     <div className="bg-slate-900 border border-slate-800 rounded overflow-hidden">
       <div className="flex">
+        {/* Cover image */}
         <div className="w-[280px] shrink-0 aspect-[4/3] border-r border-slate-800">
           <Thumb img={coverImg} size="lg" overlay={false} />
         </div>
-        <div className="flex-1 p-5 flex flex-col">
+
+        {/* Identity */}
+        <div className="flex-1 p-5 flex flex-col min-w-0">
           <div className="text-[10px] uppercase tracking-widest text-slate-600 mb-2">Dataset</div>
+
+          {/* Editable title */}
           <input
             value={s.pkgName}
             onChange={e => s.setPkgName(e.target.value)}
-            className="bg-transparent text-slate-100 text-2xl font-bold tracking-tight focus:outline-none focus:bg-slate-950 rounded px-1 -mx-1"
+            className="bg-transparent text-slate-100 text-2xl font-bold tracking-tight focus:outline-none focus:bg-slate-950 rounded px-1 -mx-1 w-full"
           />
+
+          {/* Editable subtitle */}
           <textarea
             value={s.pkgSubtitle}
             onChange={e => s.setPkgSubtitle(e.target.value)}
             rows={2}
-            className="mt-1 bg-transparent text-slate-400 text-[13px] focus:outline-none focus:bg-slate-950 rounded px-1 -mx-1 resize-none"
+            className="mt-1 bg-transparent text-slate-400 text-[13px] focus:outline-none focus:bg-slate-950 rounded px-1 -mx-1 resize-none w-full"
           />
-          <div className="mt-auto pt-3 flex items-center gap-3 text-[11px]">
-            <span className="text-slate-500">Version</span>
+
+          {/* Task type badges (RS-DC-2) */}
+          {s.taskTypes.size > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {[...s.taskTypes].map(t => (
+                <Chip key={t} tone="cyan">{TASK_LABELS[t] ?? t}</Chip>
+              ))}
+            </div>
+          )}
+
+          {/* Version row with license badge (RS-DC-2) */}
+          <div className="mt-auto pt-3 flex items-center gap-2 flex-wrap text-[11px]">
+            <span className="text-slate-500">v</span>
             <span className="text-cyan-300 font-mono">{s.pkgVersion}</span>
+            <Chip tone={licenseTone}>{s.currentTier?.visibility ?? s.licenseTier}</Chip>
             <span className="text-slate-700">·</span>
-            <span className="text-slate-500">Distributor</span>
-            <span className="text-slate-200">{s.pkgLabel}</span>
-            <button onClick={() => setPickerOpen(v => !v)} className="ml-auto text-[10px] text-cyan-400 hover:text-cyan-300 uppercase tracking-wider">
+            <span className="text-slate-500">by</span>
+            <span className="text-slate-200 truncate">{s.pkgLabel}</span>
+            <button
+              onClick={() => setPickerOpen(v => !v)}
+              className="ml-auto text-[10px] text-cyan-400 hover:text-cyan-300 uppercase tracking-wider shrink-0"
+            >
               {pickerOpen ? 'Close picker' : 'Change cover'}
             </button>
           </div>
         </div>
       </div>
+
+      {/* Cover picker */}
       {pickerOpen && (
         <div className="border-t border-slate-800 p-3 bg-slate-950">
           <div className="text-[10px] uppercase tracking-widest text-slate-600 mb-2">Pick cover image</div>
@@ -90,14 +125,7 @@ function TagEditor() {
 
 function TaskTypePicker() {
   const s = useAppState();
-  const opts = [
-    ['classification', 'Classification'],
-    ['detection', 'Detection'],
-    ['segmentation', 'Segmentation'],
-    ['keypoint', 'Keypoint / pose'],
-    ['pose_6dof', '6DoF pose'],
-    ['ocr', 'OCR'],
-  ];
+  const opts = Object.entries(TASK_LABELS);
   return (
     <div className="flex flex-wrap gap-1.5">
       {opts.map(([k, label]) => (
@@ -109,67 +137,194 @@ function TaskTypePicker() {
   );
 }
 
+// RS-DC-7 — License tier picker with privacy_note + stronger hierarchy
 function LicenseTierPicker() {
   const s = useAppState();
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="space-y-2">
       {s.LICENSE_TIERS.map(t => {
         const active = s.licenseTier === t.id;
         const tone = t.id === 'open' ? 'emerald' : t.id === 'research' ? 'sky' : 'amber';
-        const toneMap = {
-          emerald: active ? 'border-emerald-500 bg-emerald-950/40' : 'border-slate-800 hover:border-emerald-900',
-          sky: active ? 'border-sky-500 bg-sky-950/40' : 'border-slate-800 hover:border-sky-900',
-          amber: active ? 'border-amber-500 bg-amber-950/40' : 'border-slate-800 hover:border-amber-900',
-        };
-        const labelTone = { emerald: 'text-emerald-300', sky: 'text-sky-300', amber: 'text-amber-300' };
+        const cardCls = {
+          emerald: active ? 'border-emerald-500 bg-emerald-950/30' : 'border-slate-800 hover:border-emerald-900/60',
+          sky:     active ? 'border-sky-500 bg-sky-950/30'         : 'border-slate-800 hover:border-sky-900/60',
+          amber:   active ? 'border-amber-500 bg-amber-950/30'     : 'border-slate-800 hover:border-amber-900/60',
+        }[tone];
+        const nameCls = {
+          emerald: active ? 'text-emerald-300' : 'text-slate-400',
+          sky:     active ? 'text-sky-300'     : 'text-slate-400',
+          amber:   active ? 'text-amber-300'   : 'text-slate-400',
+        }[tone];
+        const visChip = {
+          emerald: active ? 'green' : 'slate',
+          sky:     active ? 'blue'  : 'slate',
+          amber:   active ? 'amber' : 'slate',
+        }[tone];
         return (
           <button key={t.id}
             onClick={() => { s.setLicenseTier(t.id); s.applyTierPrivacyDefaults(t.id); }}
-            className={`text-left rounded border p-2.5 transition-colors ${toneMap[tone]}`}
+            className={`w-full text-left rounded border p-3 transition-colors ${cardCls}`}
           >
-            <div className="flex items-center gap-2">
-              <span className={`text-[11.5px] font-bold uppercase tracking-wider ${active ? labelTone[tone] : 'text-slate-300'}`}>{t.label}</span>
-              <span className={`text-[9px] uppercase tracking-wider ml-auto ${active ? 'text-slate-300' : 'text-slate-600'}`}>{t.visibility}</span>
+            {/* Header row: name + visibility badge */}
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-[12px] font-bold uppercase tracking-wider ${nameCls}`}>{t.label}</span>
+              <Chip tone={visChip}>{t.visibility}</Chip>
             </div>
-            <div className={`mt-0.5 text-[10px] font-mono ${active ? 'text-slate-200' : 'text-slate-500'}`}>{t.spdx}</div>
-            <div className={`mt-1.5 text-[11px] leading-snug ${active ? 'text-slate-300' : 'text-slate-600'}`}>{t.description}</div>
+
+            {/* SPDX */}
+            <div className={`mt-1 text-[10px] font-mono ${active ? 'text-slate-300' : 'text-slate-600'}`}>{t.spdx}</div>
+
+            {/* Description */}
+            <div className={`mt-1.5 text-[11px] leading-snug ${active ? 'text-slate-300' : 'text-slate-600'}`}>
+              {t.description}
+            </div>
+
+            {/* Privacy note — only for selected tier (RS-DC-7) */}
+            {active && t.privacy_note && (
+              <div className={`mt-2 pt-2 border-t text-[10.5px] leading-snug text-slate-400 ${
+                tone === 'emerald' ? 'border-emerald-900/50' :
+                tone === 'sky'     ? 'border-sky-900/50'     : 'border-amber-900/50'
+              }`}>
+                {t.privacy_note}
+              </div>
+            )}
+
+            {/* Commercial customer-only indicator */}
+            {t.id === 'commercial' && active && (
+              <div className="mt-1.5 text-[10px] text-amber-400/80 font-medium">
+                Customer-only delivery · per-customer EULA required
+              </div>
+            )}
           </button>
         );
       })}
+      <div className="text-[10px] text-slate-600 leading-snug pt-0.5">
+        Changing tier resets privacy defaults.
+      </div>
     </div>
+  );
+}
+
+// RS-DC-5 — Styled Intended Use / Out of Scope pair
+function IntentScopePair() {
+  const s = useAppState();
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {/* Intended Use — emerald / positive */}
+      <div className="rounded border border-emerald-900/50 bg-emerald-950/20 overflow-hidden">
+        <div className="px-3 py-2 border-b border-emerald-900/40 flex items-center gap-2">
+          <span className="text-emerald-400 text-[12px] leading-none">✓</span>
+          <h3 className="text-[11px] uppercase tracking-[0.15em] text-emerald-600">Intended Use</h3>
+        </div>
+        <div className="p-3">
+          <textarea
+            value={s.intendedUse} onChange={e => s.setIntendedUse(e.target.value)}
+            rows={4}
+            className="w-full bg-transparent text-[12px] text-emerald-200/90 leading-relaxed focus:outline-none resize-none placeholder:text-emerald-900"
+            placeholder="Describe supported use cases…"
+          />
+        </div>
+      </div>
+
+      {/* Out of Scope — amber / caution */}
+      <div className="rounded border border-amber-900/50 bg-amber-950/20 overflow-hidden">
+        <div className="px-3 py-2 border-b border-amber-900/40 flex items-center gap-2">
+          <span className="text-amber-400 text-[12px] leading-none">⚠</span>
+          <h3 className="text-[11px] uppercase tracking-[0.15em] text-amber-600">Out of Scope</h3>
+        </div>
+        <div className="p-3">
+          <textarea
+            value={s.outOfScope} onChange={e => s.setOutOfScope(e.target.value)}
+            rows={4}
+            className="w-full bg-transparent text-[12px] text-amber-200/80 leading-relaxed focus:outline-none resize-none placeholder:text-amber-900"
+            placeholder="Describe limitations and misuse warnings…"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// RS-DC-11 — Dynamic usability score tied to release artifacts
+function UsabilityCard() {
+  const s = useAppState();
+  const hasAnnotations = s.artifacts.ann_sam || s.artifacts.ann_coco || s.artifacts.ann_yolo;
+  const splitOk = (s.splits.train + s.splits.val + s.splits.test) === 100;
+
+  const items = [
+    { label: 'Cover image',    ok: !!s.coverImageId },
+    { label: 'README',         ok: s.artifacts.readme },
+    { label: 'Citation',       ok: s.citation.trim().length > 0 },
+    { label: 'License',        ok: !!s.licenseTier },
+    { label: 'Class manifest', ok: s.artifacts.classes_file },
+    { label: 'Checksums',      ok: s.artifacts.checksums },
+    { label: 'Annotations',    ok: hasAnnotations },
+    { label: 'Split structure',ok: splitOk },
+  ];
+
+  const passed  = items.filter(i => i.ok).length;
+  const score   = (passed / items.length * 10).toFixed(1);
+  const scoreTone = passed >= 7 ? 'text-emerald-300' : passed >= 5 ? 'text-amber-300' : 'text-rose-300';
+
+  return (
+    <Card title="Usability">
+      <div className="flex items-baseline gap-2 mb-2">
+        <span className={`text-[28px] tabular-nums font-bold ${scoreTone}`}>{score}</span>
+        <span className="text-[11px] text-slate-500">/ 10 · {passed}/{items.length} checks</span>
+      </div>
+      <div className="text-[10.5px] space-y-0.5">
+        {items.map(({ label, ok }) => (
+          <div key={label} className="flex items-center gap-1.5">
+            <Dot tone={ok ? 'green' : 'slate'} />
+            <span className={ok ? 'text-slate-400' : 'text-slate-600'}>{label}</span>
+            {ok
+              ? <span className="ml-auto text-emerald-600 text-[9px] uppercase tracking-wider">✓</span>
+              : <span className="ml-auto text-slate-700 text-[9px] uppercase tracking-wider">—</span>
+            }
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
 function DataCardTab() {
   const s = useAppState();
-  const totalImages = s.activeVariants.reduce((a, v) => a + s.counts.images, 0);
+  // RS-DC-1 — layout: hero → stats → [2/3 content | 1/3 rail]
   return (
     <div className="flex-1 overflow-y-auto min-h-0">
       <div className="max-w-[980px] mx-auto p-5 space-y-5">
+
+        {/* ── Hero (RS-DC-2) ── */}
         <DataCardCover />
 
-        <div className="grid grid-cols-3 gap-3">
+        {/* ── Quick stats row (RS-DC-3 / RS-DC-12: driven by actual selection) ── */}
+        <div className="grid grid-cols-6 gap-3">
           {[
-            ['Images', s.counts.images.toLocaleString(), 'emerald'],
-            ['Classes', s.CLASSES.length, 'cyan'],
-            ['Variants', s.activeVariants.length, 'sky'],
-            ['Runs merged', s.selectedRuns.length, 'slate'],
-            ['Est. size', `${s.sizeEst.total.toFixed(0)} MB`, 'slate'],
-            ['License', s.currentTier?.spdx || '—', s.licenseTier === 'open' ? 'emerald' : s.licenseTier === 'research' ? 'sky' : 'amber'],
+            ['Images',      s.counts.images.toLocaleString(), 'emerald'],
+            ['Classes',     s.CLASSES.length,                 'cyan'],
+            ['Variants',    s.activeVariants.length,          'sky'],
+            ['Runs merged', s.selectedRuns.length,            'slate'],
+            ['Est. size',   `${s.sizeEst.total.toFixed(0)} MB`, 'slate'],
+            ['License',     s.currentTier?.spdx || '—',
+              s.licenseTier === 'open' ? 'emerald' : s.licenseTier === 'research' ? 'sky' : 'amber'],
           ].map(([k, v, tone]) => (
             <div key={k} className="bg-slate-900 border border-slate-800 rounded p-3">
-              <div className="text-[10px] uppercase tracking-widest text-slate-500">{k}</div>
-              <div className={`mt-1 text-[17px] tabular-nums ${
+              <div className="text-[10px] uppercase tracking-widest text-slate-500 truncate">{k}</div>
+              <div className={`mt-1 text-[15px] tabular-nums font-semibold truncate ${
                 tone === 'emerald' ? 'text-emerald-300' :
-                tone === 'sky' ? 'text-sky-300' :
-                tone === 'amber' ? 'text-amber-300' :
-                tone === 'cyan' ? 'text-cyan-300' : 'text-slate-200'
+                tone === 'sky'     ? 'text-sky-300'     :
+                tone === 'amber'   ? 'text-amber-300'   :
+                tone === 'cyan'    ? 'text-cyan-300'    : 'text-slate-200'
               }`}>{v}</div>
             </div>
           ))}
         </div>
 
+        {/* ── Main content columns ── */}
         <div className="grid grid-cols-3 gap-4">
+
+          {/* Left — 2/3: narrative content */}
           <div className="col-span-2 space-y-4">
             <Card title="About">
               <textarea
@@ -187,22 +342,8 @@ function DataCardTab() {
               />
             </Card>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Card title="Intended Use">
-                <textarea
-                  value={s.intendedUse} onChange={e => s.setIntendedUse(e.target.value)}
-                  rows={4}
-                  className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-[12px] text-emerald-200/90 focus:outline-none focus:border-cyan-700"
-                />
-              </Card>
-              <Card title="Out of Scope">
-                <textarea
-                  value={s.outOfScope} onChange={e => s.setOutOfScope(e.target.value)}
-                  rows={4}
-                  className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-[12px] text-amber-200/90 focus:outline-none focus:border-cyan-700"
-                />
-              </Card>
-            </div>
+            {/* RS-DC-5 — Intended Use / Out of Scope semantic pair */}
+            <IntentScopePair />
 
             <Card title="Citation">
               <input
@@ -222,13 +363,11 @@ function DataCardTab() {
             </Card>
           </div>
 
+          {/* Right — 1/3: trust / metadata rail */}
           <div className="space-y-4">
+            {/* RS-DC-7 — License tier with privacy_note */}
             <Card title="License Tier">
               <LicenseTierPicker />
-              <div className="mt-2.5 text-[11px] text-slate-500 leading-snug">
-                Changing tier resets privacy defaults.
-                {s.licenseTier === 'commercial' && <span className="text-amber-300"> Commercial tier → per-customer EULA required.</span>}
-              </div>
             </Card>
 
             <Card title="Task Types">
@@ -243,22 +382,11 @@ function DataCardTab() {
               <Segmented options={['One-time', 'Monthly', 'Quarterly', 'Continuous']} value={s.updateCadence} onChange={s.setUpdateCadence} size="xs" />
             </Card>
 
-            <Card title="Usability">
-              <div className="flex items-baseline gap-2">
-                <span className="text-[28px] tabular-nums text-emerald-300 font-bold">9.4</span>
-                <span className="text-[11px] text-slate-500">/ 10</span>
-              </div>
-              <div className="mt-1 text-[10.5px] text-slate-500 space-y-0.5">
-                <div className="flex items-center gap-1.5"><Dot tone="green" />Cover image · set</div>
-                <div className="flex items-center gap-1.5"><Dot tone="green" />README · auto-generated</div>
-                <div className="flex items-center gap-1.5"><Dot tone="green" />Citation · provided</div>
-                <div className="flex items-center gap-1.5"><Dot tone="green" />License · {s.currentTier?.spdx}</div>
-                <div className="flex items-center gap-1.5"><Dot tone={s.artifacts.classes_file ? 'green' : 'amber'} />Class manifest · {s.artifacts.classes_file ? 'included' : 'missing'}</div>
-                <div className="flex items-center gap-1.5"><Dot tone={s.artifacts.checksums ? 'green' : 'slate'} />Checksums · {s.artifacts.checksums ? 'included' : 'optional'}</div>
-              </div>
-            </Card>
+            {/* RS-DC-11 — Dynamic usability score */}
+            <UsabilityCard />
           </div>
         </div>
+
       </div>
     </div>
   );

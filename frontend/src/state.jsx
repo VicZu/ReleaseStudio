@@ -77,12 +77,15 @@ const CHANGELOG = [
 const LICENSE_TIERS = [
   { id: 'open',         label: 'Open',         spdx: 'CC-BY-SA-4.0',  visibility: 'public',
     description: 'Public portal — anyone can download and redistribute under share-alike.',
+    privacy_note: 'No stripping applied. Timestamps, EXIF, and filenames are unchanged.',
     privacy_defaults: { strip_timestamps: false, strip_exif: false, strip_capture_duration: false, strip_rig_ids: false, randomize_filenames: false } },
   { id: 'research',     label: 'Research',     spdx: 'QBOT-Research-1.0', visibility: 'request-gated',
     description: 'Academic / research use. Attribution + share-back on derivatives. Controlled access.',
+    privacy_note: 'Timestamps, EXIF, and capture duration stripped. Filenames unchanged.',
     privacy_defaults: { strip_timestamps: true,  strip_exif: true,  strip_capture_duration: true,  strip_rig_ids: true,  randomize_filenames: false } },
   { id: 'commercial',   label: 'Commercial',   spdx: 'QBOT-Commercial-1.0', visibility: 'customer-only',
     description: 'Paid customer delivery. Per-customer EULA, NDA, no redistribution.',
+    privacy_note: 'Full strip: timestamps, EXIF, rig IDs removed. Filenames randomized.',
     privacy_defaults: { strip_timestamps: true,  strip_exif: true,  strip_capture_duration: true,  strip_rig_ids: true,  randomize_filenames: true  } },
 ];
 
