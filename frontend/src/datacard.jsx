@@ -6,6 +6,92 @@ import { Dot, Chip, Card, CheckRow, Segmented, Pill, Thumb, PreviewStage } from 
 // Data Card tab — dataset landing page
 // ============================================================
 
+// ── RS-DC-14 — Display-first editable block ─────────────────────────────────
+// Default = polished text display with hover-reveal pencil.
+// Clicking pencil enters per-block edit mode; blur or ✓ saves; ✕ cancels.
+// onMouseDown+preventDefault on action buttons prevents textarea blur from
+// firing before the click handler runs.
+function EditableBlock({ value, onChange, rows = 4, displayClass = 'text-slate-300', placeholder = 'Click ✏ to add content…' }) {
+  const [editing, setEditing] = React.useState(false);
+  const [draft,   setDraft]   = React.useState(value);
+
+  const startEdit = () => { setDraft(value); setEditing(true); };
+  const save      = () => { onChange(draft); setEditing(false); };
+  const cancel    = () => { setDraft(value); setEditing(false); };
+
+  if (editing) {
+    return (
+      <div className="relative">
+        <textarea
+          autoFocus
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onBlur={save}
+          rows={rows}
+          className={`w-full bg-slate-950 border border-cyan-700 rounded px-3 py-2 text-[12.5px] leading-relaxed focus:outline-none resize-none text-slate-200`}
+        />
+        <div className="absolute top-1.5 right-1.5 flex gap-1">
+          <button onMouseDown={e => { e.preventDefault(); save(); }}
+            className="w-5 h-5 rounded bg-cyan-900/60 hover:bg-cyan-800 text-cyan-300 text-[10px] flex items-center justify-center leading-none" title="Save">✓</button>
+          <button onMouseDown={e => { e.preventDefault(); cancel(); }}
+            className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-[10px] flex items-center justify-center leading-none" title="Cancel">✕</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="group relative">
+      <div className={`text-[12.5px] leading-relaxed whitespace-pre-wrap pr-8 min-h-[2rem] ${displayClass}`}>
+        {value || <span className="text-slate-600 italic text-[12px]">{placeholder}</span>}
+      </div>
+      <button onClick={startEdit}
+        className="absolute top-0 right-0 w-6 h-6 rounded opacity-0 group-hover:opacity-100 bg-slate-800/80 hover:bg-slate-700 text-slate-500 hover:text-slate-300 text-[11px] flex items-center justify-center transition-opacity"
+        title="Edit">✏</button>
+    </div>
+  );
+}
+
+// Single-line variant for Citation
+function EditableLine({ value, onChange, displayClass = 'text-slate-200 font-mono text-[12px]', placeholder = 'Click ✏ to add citation…' }) {
+  const [editing, setEditing] = React.useState(false);
+  const [draft,   setDraft]   = React.useState(value);
+
+  const startEdit = () => { setDraft(value); setEditing(true); };
+  const save      = () => { onChange(draft); setEditing(false); };
+  const cancel    = () => { setDraft(value); setEditing(false); };
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-1">
+        <input
+          autoFocus
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onBlur={save}
+          onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); }}
+          className="flex-1 bg-slate-950 border border-cyan-700 rounded px-3 py-1.5 text-[12px] font-mono text-slate-200 focus:outline-none"
+        />
+        <button onMouseDown={e => { e.preventDefault(); save(); }}
+          className="w-5 h-5 rounded bg-cyan-900/60 hover:bg-cyan-800 text-cyan-300 text-[10px] flex items-center justify-center" title="Save">✓</button>
+        <button onMouseDown={e => { e.preventDefault(); cancel(); }}
+          className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] flex items-center justify-center" title="Cancel">✕</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="group relative flex items-center gap-2 min-h-[1.75rem]">
+      <div className={`flex-1 pr-7 ${displayClass}`}>
+        {value || <span className="text-slate-600 italic text-[11px]">{placeholder}</span>}
+      </div>
+      <button onClick={startEdit}
+        className="shrink-0 w-6 h-6 rounded opacity-0 group-hover:opacity-100 bg-slate-800/80 hover:bg-slate-700 text-slate-500 hover:text-slate-300 text-[11px] flex items-center justify-center transition-opacity"
+        title="Edit">✏</button>
+    </div>
+  );
+}
+
 // Task label map shared by hero badges and picker
 const TASK_LABELS = {
   classification: 'Classification', detection: 'Detection',
@@ -235,7 +321,7 @@ function LicenseTierPicker() {
   );
 }
 
-// RS-DC-5 — Styled Intended Use / Out of Scope pair
+// RS-DC-5 — Styled Intended Use / Out of Scope pair (RS-DC-14: display-first)
 function IntentScopePair() {
   const s = useAppState();
   return (
@@ -247,10 +333,9 @@ function IntentScopePair() {
           <h3 className="text-[11px] uppercase tracking-[0.15em] text-emerald-600">Intended Use</h3>
         </div>
         <div className="p-3">
-          <textarea
-            value={s.intendedUse} onChange={e => s.setIntendedUse(e.target.value)}
-            rows={4}
-            className="w-full bg-transparent text-[12px] text-emerald-200/90 leading-relaxed focus:outline-none resize-none placeholder:text-emerald-900"
+          <EditableBlock
+            value={s.intendedUse} onChange={s.setIntendedUse}
+            rows={4} displayClass="text-emerald-200/90 text-[12px]"
             placeholder="Describe supported use cases…"
           />
         </div>
@@ -263,10 +348,9 @@ function IntentScopePair() {
           <h3 className="text-[11px] uppercase tracking-[0.15em] text-amber-600">Out of Scope</h3>
         </div>
         <div className="p-3">
-          <textarea
-            value={s.outOfScope} onChange={e => s.setOutOfScope(e.target.value)}
-            rows={4}
-            className="w-full bg-transparent text-[12px] text-amber-200/80 leading-relaxed focus:outline-none resize-none placeholder:text-amber-900"
+          <EditableBlock
+            value={s.outOfScope} onChange={s.setOutOfScope}
+            rows={4} displayClass="text-amber-200/80 text-[12px]"
             placeholder="Describe limitations and misuse warnings…"
           />
         </div>
@@ -357,18 +441,18 @@ function DataCardTab() {
           {/* Left — 2/3: narrative content */}
           <div className="col-span-2 space-y-4">
             <Card title="About">
-              <textarea
-                value={s.pkgDescription} onChange={e => s.setPkgDescription(e.target.value)}
-                rows={4}
-                className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-[12.5px] text-slate-200 leading-relaxed focus:outline-none focus:border-cyan-700"
+              <EditableBlock
+                value={s.pkgDescription} onChange={s.setPkgDescription}
+                rows={4} displayClass="text-slate-200"
+                placeholder="Describe the dataset purpose and contents…"
               />
             </Card>
 
             <Card title="Provenance & Capture">
-              <textarea
-                value={s.provenance} onChange={e => s.setProvenance(e.target.value)}
-                rows={3}
-                className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-[12.5px] text-slate-300 focus:outline-none focus:border-cyan-700"
+              <EditableBlock
+                value={s.provenance} onChange={s.setProvenance}
+                rows={3} displayClass="text-slate-300"
+                placeholder="Describe the capture setup and methodology…"
               />
             </Card>
 
@@ -376,9 +460,9 @@ function DataCardTab() {
             <IntentScopePair />
 
             <Card title="Citation">
-              <input
-                value={s.citation} onChange={e => s.setCitation(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-[12px] font-mono text-slate-200 focus:outline-none focus:border-cyan-700"
+              <EditableLine
+                value={s.citation} onChange={s.setCitation}
+                placeholder="Add a plain-text citation…"
               />
               <div className="mt-3">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">BibTeX preview</div>
