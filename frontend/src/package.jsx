@@ -76,6 +76,7 @@ function OutputTypeCard() {
           </div>
         </div>
         <LabeledInput label="Output location" value={s.outputPath} onChange={s.setOutputPath}
+          help="Also editable in Advanced Settings (⚙ top-right)"
           right={<button className="px-2 text-[10px] text-slate-500 hover:text-slate-200 border-l border-slate-800">Browse</button>}
         />
       </div>

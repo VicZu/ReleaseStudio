@@ -13,8 +13,9 @@ log = logging.getLogger("runs")
 
 
 @router.get("/runs")
-def get_runs() -> dict:
-    valid, skipped = resolve_runs()
+def get_runs(runs_root: str = "") -> dict:
+    root = Path(runs_root) if runs_root else None
+    valid, skipped = resolve_runs(runs_root=root) if root else resolve_runs()
     return {
         "runs": [
             {

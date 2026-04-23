@@ -40,6 +40,7 @@ class BuildRequest(BaseModel):
     variants: list[dict] = []
     artifacts: dict[str, bool] = {}
     cover_image_id: str = ""   # e.g. "IMG000011" — used in manifest cover_image block
+    runs_root: str = ""        # override server default if provided (e.g. C:\dev\GLMCV\runs)
     kaggle: bool = False
     dry_run: bool = False
     build_zip: bool = True
@@ -107,11 +108,15 @@ def _run_job(job_id: str, req: BuildRequest) -> None:
         out_dir = Path(req.output_dir) if req.output_dir else DEFAULT_OUTPUT_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
 
+        from release_studio.builder import RUNS_ROOT as DEFAULT_RUNS_ROOT
+        runs_root_path = Path(req.runs_root) if req.runs_root else DEFAULT_RUNS_ROOT
+
         result = build_release(
             cfg, out_dir,
             build_zip=req.build_zip,
             dry_run=req.dry_run,
             readme_sections=req.readme_sections,
+            runs_root=runs_root_path,
             progress_cb=progress_cb,
         )
 

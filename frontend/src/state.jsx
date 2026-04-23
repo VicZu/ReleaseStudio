@@ -219,9 +219,10 @@ function AppStateProvider({ children }) {
   const toggleRun = (id) => setRuns(rs => rs.map(r => r.run_id === id ? { ...r, selected: !r.selected } : r));
   const selectedRuns = runs.filter(r => r.selected);
 
-  // fetch real runs from backend on mount
+  // fetch real runs from backend — re-runs when runsRoot changes
   React.useEffect(() => {
-    fetch(`${API}/api/release/runs`)
+    const params = runsRoot ? `?runs_root=${encodeURIComponent(runsRoot)}` : '';
+    fetch(`${API}/api/release/runs${params}`)
       .then(r => r.json())
       .then(data => {
         const mapped = data.runs.map(r => ({
@@ -241,7 +242,7 @@ function AppStateProvider({ children }) {
         setBackendConnected(true);
       })
       .catch(err => setRunsError(`Backend not reachable: ${err.message}`));
-  }, []);
+  }, [runsRoot]); // re-fetch when runs root path changes
 
   // fetch frames + annotation assets when selected runs change.
   // RACE CONDITION FIX: each effect invocation owns a `cancelled` flag.
@@ -344,8 +345,9 @@ function AppStateProvider({ children }) {
   const [annFormat, setAnnFormat] = React.useState('SAM');
   const [overlayStyle, setOverlayStyle] = React.useState({ thickness: 2, opacity: 50, labels: true, color: 'class' });
 
-  // output
-  const [outputPath, setOutputPath] = React.useState('D:/releases/outbound');
+  // paths — editable in Advanced Settings
+  const [runsRoot, setRunsRoot] = React.useState(String.raw`C:\dev\GLMCV\runs`);
+  const [outputPath, setOutputPath] = React.useState(String.raw`C:\dev\ReleaseStudio\builds`);
   const [sampleSize, setSampleSize] = React.useState(25);
 
   // run selector drawer
@@ -527,6 +529,7 @@ function AppStateProvider({ children }) {
       build_zip: Boolean(artifacts.zip),
       readme_sections: readmeSections,
       output_dir: outputPath || '',
+      runs_root: runsRoot || '',
     };
 
     felog('info', 'build_trigger', { pkg: pkgName, runs: selectedRuns.length, variants: variants.filter(v=>v.enabled).length });
@@ -582,7 +585,7 @@ function AppStateProvider({ children }) {
     selectedRuns, pkgName, pkgVersion, pkgLabel, pkgDescription,
     citation, intendedUse, outOfScope, provenance, taskTypes, tags,
     licenseTier, currentTier, anonymize, splits, classes, variants,
-    artifacts, coverImageId, readmeSections, outputPath, hasErrors,
+    artifacts, coverImageId, readmeSections, outputPath, runsRoot, hasErrors,
   ]);
 
   const value = {
@@ -605,7 +608,7 @@ function AppStateProvider({ children }) {
     lightFilter, setLightFilter, poseFilter, setPoseFilter, toggleInSet,
     pkgName, setPkgName, pkgVersion, setPkgVersion, pkgLabel, setPkgLabel, pkgDescription, setPkgDescription,
     resize, setResize, annFormat, setAnnFormat, overlayStyle, setOverlayStyle,
-    outputPath, setOutputPath, sampleSize, setSampleSize,
+    runsRoot, setRunsRoot, outputPath, setOutputPath, sampleSize, setSampleSize,
     viewMode, setViewMode, tab, setTab, gridOrDetail, setGridOrDetail,
     selectedImg, setSelectedImg, compareMode, setCompareMode,
     runFilter, setRunFilter,
