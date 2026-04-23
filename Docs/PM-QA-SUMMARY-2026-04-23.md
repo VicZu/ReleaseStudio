@@ -1,6 +1,6 @@
 # PM / QA Summary — Release Studio
 **Date:** 2026-04-23  
-**Session scope:** Post-Phase-1 polish — Preview UI bug fixes + Data Card P1 upgrade  
+**Session scope:** Post-Phase-1 polish — Preview UI bug fixes + Data Card P1 + Data Card P2  
 **Author:** Victor Zubashev / Claude Sonnet
 
 ---
@@ -8,8 +8,9 @@
 ## Session Overview
 
 This session addressed a backlog of frontend QA issues discovered after Phase 1 delivery,
-then implemented the first priority batch of the Data Card improvement spec (RS-DC-1 through
-RS-DC-13 P1 tickets). All work is frontend-only except two small backend additions.
+implemented the first and second priority batches of the Data Card improvement spec, and
+added object-reference cover image support. All work is frontend-only except two small
+backend additions.
 
 ---
 
@@ -31,6 +32,10 @@ RS-DC-13 P1 tickets). All work is frontend-only except two small backend additio
 | `79f8ff6` | feat | **Data Card P1** — RS-DC-1/2/5/7/11/12 dataset landing page polish |
 | `ad344ac` | feat | Auto-set cover image from `object_reference` of first selected run |
 | `d481d0b` | fix | Cover image shows on first load (synchronous URL set, no HEAD race) |
+| `2e8f8f4` | feat | **Data Card P2** RS-DC-14 — display-first per-block pencil edit mode |
+| `8b5cd6e` | feat | **Data Card P2** RS-DC-6 — citation copy buttons + helper text |
+| `6bafc8a` | feat | **Data Card P2** RS-DC-8 + RS-DC-10 — task hierarchy + cadence helper |
+| `7660f0f` | feat | **Data Card P2** RS-DC-4 — provenance public-facing framing |
 
 ---
 
@@ -106,10 +111,9 @@ Section order confirmed: hero → stats → [2/3 content | 1/3 rail].
 Replaced plain card pair with `IntentScopePair` component:
 - **Intended Use** — emerald border, tinted background, `✓` header icon, emerald text.
 - **Out of Scope** — amber border, tinted background, `⚠` header icon, amber text.
-Textareas preserved (pencil edit-on-demand is P2 / RS-DC-14).
 
 ### RS-DC-7 · License tier with privacy note
-`LicenseTierPicker` restructured to stacked layout (one tier per row) to show full hierarchy:
+`LicenseTierPicker` restructured to stacked layout (one tier per row):
 name + visibility `Chip`, SPDX code, description, `privacy_note` (active tier only),
 commercial delivery note.  
 `state.jsx`: `privacy_note` field added to each `LICENSE_TIER` entry:
@@ -118,10 +122,8 @@ commercial delivery note.
 - Commercial → "Full strip: timestamps, EXIF, rig IDs removed. Filenames randomized."
 
 ### RS-DC-11 · Dynamic usability score
-`UsabilityCard` component replaces the hardcoded 9.4 score.
-Score = `passed / 8 × 10`, rounded to 1 decimal. Colour: emerald ≥7, amber ≥5, rose <5.
-
-**Checklist (all live from state):**
+`UsabilityCard` replaces hardcoded 9.4. Score = `passed / 8 × 10`, rounded to 1 decimal.
+Colour: emerald ≥7, amber ≥5, rose <5.
 
 | Item | State field |
 |------|------------|
@@ -146,39 +148,109 @@ Stats row and usability checklist both driven by live state. No hardcoded values
 ```
 setup/{path} → internal/setup/{path}
 ```
-Exposes `internal/setup/object_reference/object_reference_full.jpg` at:
-`GET /api/release/images/{run_id}/setup/object_reference/object_reference_full.jpg`
+URL: `GET /api/release/images/{run_id}/setup/object_reference/object_reference_full.jpg`
 
 ### Frontend
 `state.jsx` — `coverSrc` (nullable URL string) added alongside `coverImageId`.  
-Effect fires when `selectedRuns[0]` changes, sets `coverSrc` synchronously (no async probe):
-```js
-setCoverSrc(`${API}/api/release/images/${run_id}/setup/object_reference/object_reference_full.jpg`);
-```
-`DataCardCover` uses `coverSrc` for display; `onError` resets to null (graceful fallback to mock).
+URL set synchronously when `selectedRuns[0]` changes; `onError` in `DataCardCover` resets
+to null on 404 (graceful fallback to mock gradient thumbnail).
 
-**Picker behaviour:**
-- Uses `s.images` (real API frames) when runs are loaded, `s.IMAGES` (mock) otherwise.
-- Selecting a real image sets `coverSrc = img.src_url`.
-- Selecting a mock image sets `coverImageId` and clears `coverSrc`.
-
-**Coverage:** All April 2026 runs (38 runs) confirmed to have `object_reference_full.jpg`.
-Older runs without the file gracefully fall back to mock thumbnail via `onError`.
+**Picker:** uses `s.images` (real API frames) when runs loaded, `s.IMAGES` (mock) otherwise.  
+**Coverage:** All 38 April 2026 runs confirmed to have `object_reference_full.jpg`.
 
 ---
 
-## Files Changed (this session)
+## Feature — Data Card P2
+
+Implements priority-2 tickets: RS-DC-14, RS-DC-6, RS-DC-8, RS-DC-10, RS-DC-4.  
+RS-DC-3 deferred — see note below.
+
+### RS-DC-14 · Display-first per-block edit mode (`2e8f8f4`)
+Added `EditableBlock` (multi-line) and `EditableLine` (single-line) components.
+
+**Behaviour:**
+- Default = polished text display with hover-reveal ✏ pencil button
+- Clicking pencil enters edit mode for that block only — no global edit mode
+- Blur or ✓ saves; ✕ restores prior value
+- `onMouseDown + preventDefault` on action buttons prevents textarea blur racing the click
+- No layout jump: edit-mode textarea uses same `rows` as display min-height
+
+**Applied to:**
+
+| Block | Component | Display colour |
+|-------|-----------|---------------|
+| About | `EditableBlock` | `text-slate-200` |
+| Capture & Provenance | `EditableBlock` | `text-slate-300` |
+| Intended Use | `EditableBlock` inside emerald card | `text-emerald-200/90` |
+| Out of Scope | `EditableBlock` inside amber card | `text-amber-200/80` |
+| Citation | `EditableLine` | `font-mono text-slate-200` |
+
+Hero title, subtitle, version, distributor remain as direct inputs (not applied per spec).
+
+---
+
+### RS-DC-6 · Citation copy buttons + helper text (`8b5cd6e`)
+Extracted `CitationCard` component. Changes:
+- Helper text: *"Use this citation in papers, evaluations, and reports."*
+- **Plain** section: label + Copy button + `EditableLine`
+- **BibTeX** section: label + Copy button + `<pre>` block
+- Copy uses `navigator.clipboard.writeText`
+- Button shows **"✓ Copied"** for 1.8 s, then resets
+- Both copy buttons independent (plain and BibTeX can be copied separately)
+- BibTeX string computed once, shared between display and copy action
+
+---
+
+### RS-DC-8 · Task type primary / secondary hierarchy (`6bafc8a`)
+`TaskTypePicker` split into two groups with section labels:
+
+| Group | Tasks | Visual weight |
+|-------|-------|--------------|
+| Primary | Classification, Segmentation, Detection | `Pill` with full cyan selected state |
+| Secondary | Keypoint / pose, 6DoF pose, OCR | Muted button — slate-600 unselected, slate-100 selected, no cyan |
+
+---
+
+### RS-DC-10 · Update cadence helper text (`6bafc8a`)
+Per-option plain-English explanation added below segmented control:
+
+| Option | Helper text |
+|--------|------------|
+| One-time | "Single release. No planned updates." |
+| Monthly | "Planned periodic refresh approximately once per month." |
+| Quarterly | "Planned refresh approximately once per quarter." |
+| Continuous | "Rolling updates as new approved data becomes available." |
+
+---
+
+### RS-DC-4 · Provenance public-facing framing (`7660f0f`)
+- Card renamed: "Provenance & Capture" → **"Capture & Provenance"**
+- "public-facing" label badge added to card header right slot
+- Placeholder updated: *"e.g. Controlled turntable capture · multiple lighting conditions · accepted and reviewed images only"*
+- Guide note added below block: *"Describe the collection environment and methodology in terms useful to dataset consumers. Avoid internal rig identifiers or operator-level detail."*
+- User content unchanged — framing only
+
+---
+
+### RS-DC-3 · Stats row enhancement — ⏸ Deferred
+`counts.annotations` is a binary flag (`img` or `0`) derived from the annotation artifact
+toggle — not a per-image partial coverage metric. Adding it would show either 100% or 0%,
+which is misleading. Deferred until real per-image annotation coverage is exposed by the
+backend cleanly.
+
+---
+
+## Files Changed (full session)
 
 ### Frontend
 | File | Changes |
 |------|---------|
 | `frontend/src/preview.jsx` | QA-001 filmstrip, QA-002 run filter, QA-RS-DETAIL-003 aspect-ratio image, tab strip overflow-hidden |
-| `frontend/src/package.jsx` | Sidebar compact mode (300px detail / 480px grid) |
+| `frontend/src/package.jsx` | Sidebar compact mode (300 px detail / 480 px grid) |
 | `frontend/src/state.jsx` | `runFilter`, `coverSrc`, `privacy_note` in LICENSE_TIERS |
-| `frontend/src/datacard.jsx` | Full Data Card P1 rewrite — hero, stats, intent/scope, license, usability, cover picker |
+| `frontend/src/datacard.jsx` | Data Card P1 + P2 — all DC tickets, `EditableBlock`, `EditableLine`, `CitationCard`, task hierarchy, cadence helper, provenance framing |
 | `frontend/src/index.css` | Removed `scrollbar-gutter: stable` from `.no-scrollbar` |
 | `frontend/src/topbar.jsx` | `overflow-hidden` on topbar row |
-| `frontend/src/atoms.jsx` | No changes |
 
 ### Backend
 | File | Changes |
@@ -197,22 +269,13 @@ Older runs without the file gracefully fall back to mock thumbnail via `onError`
 
 ## Data Card — Remaining Backlog
 
-### P2 (next commit)
-| Ticket | Description |
-|--------|-------------|
-| RS-DC-3 | Stats row — scan for annotation coverage if cleanly available |
-| RS-DC-4 | Provenance — public-facing language review |
-| RS-DC-6 | Citation — copy buttons for plain + BibTeX |
-| RS-DC-8 | Task types — primary / secondary grouping |
-| RS-DC-10 | Update cadence — helper text per option |
-| RS-DC-14 | Display-first edit — pencil icon per block (About, Provenance, Intended Use, Out of Scope, Citation) |
-
 ### P3 (deferred)
-| Ticket | Description |
-|--------|-------------|
-| RS-DC-9 | Tags — public display vs edit affordance |
-| RS-DC-13 | Dataset facts micro-row (derived facts only) |
-| RS-DC-15 | Responsive review pass |
+| Ticket | Description | Blocker |
+|--------|-------------|---------|
+| RS-DC-3 | Stats — annotation coverage metric | Needs real per-image count from backend |
+| RS-DC-9 | Tags — public display vs edit affordance | Low priority |
+| RS-DC-13 | Dataset facts micro-row (derived only) | Design decision pending |
+| RS-DC-15 | Responsive review pass | After P3 content settled |
 
 ---
 
@@ -223,4 +286,3 @@ Older runs without the file gracefully fall back to mock thumbnail via `onError`
 - Auth / download tokens
 - Kaggle submission automation
 - Full build job queue
-- P3 Data Card tickets (RS-DC-9, RS-DC-13, RS-DC-15)
